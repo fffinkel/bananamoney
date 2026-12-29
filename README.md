@@ -4,11 +4,14 @@ Imports our bank transactions and shows them in one place. It runs on the
 [homelab](https://github.com/fffinkel/homelab) cluster at https://bananamoney.mfinkel.net,
 which works only at home or over Tailscale.
 
-Capital One comes in through [SimpleFIN Bridge](https://bridge.simplefin.org), every 6
-hours or when you press "Import now". SimpleFIN allows about 24 requests a day.
+- **Capital One** comes in through [SimpleFIN Bridge](https://bridge.simplefin.org), every 6
+  hours or when you press "Import now". SimpleFIN allows about 24 requests a day.
+- **Santander Portugal** comes in through [Enable Banking](https://enablebanking.com), every
+  8 hours or when you press "Import now", at most once an hour: banks may refuse more than
+  4 requests a day. Press "Connect Santander" once to give consent at the bank. It lasts
+  179 days, and the page warns you two weeks before it ends.
 
-Planned: Santander Portugal through
-[Enable Banking](https://enablebanking.com), categorizing, learning from past categories,
+Planned: categorizing, learning from past categories,
 Amazon and Glovo receipts from email, and weekly and monthly summaries.
 
 ## Run it locally
@@ -24,7 +27,10 @@ Then open http://localhost:8080.
 | `BANANAMONEY_PASSWORD` | (required) | Password for the login page |
 | `BANANAMONEY_DB` | `bananamoney.db` (`/data/bananamoney.db` in the image) | SQLite file |
 | `BANANAMONEY_ADDR` | `:8080` | Address to listen on |
-| `BANANAMONEY_SIMPLEFIN_URL` | (none: no imports) | SimpleFIN access URL, for Capital One |
+| `BANANAMONEY_URL` | `http://localhost:8080` | Address you open it at. The bank sends you back here |
+| `BANANAMONEY_SIMPLEFIN_URL` | (none: no Capital One) | SimpleFIN access URL |
+| `BANANAMONEY_ENABLEBANKING_APP_ID` | (none: no Santander) | Enable Banking application ID |
+| `BANANAMONEY_ENABLEBANKING_KEY` | | Its private key, as PEM text |
 
 ## Deploy
 

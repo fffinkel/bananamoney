@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"sync"
@@ -9,13 +10,14 @@ import (
 )
 
 const (
-	importEvery = 6 * time.Hour
-	// SimpleFIN allows about 24 requests a day, so "Import now" waits this long between runs.
-	minImportGap = 15 * time.Minute
 	// Banks change recent transactions for a few days, so each import looks back this far.
 	importOverlap = 14 * 24 * time.Hour
-	firstImport   = 89 * 24 * time.Hour // SimpleFIN caps a request at 90 days, counting both ends
+	// Both SimpleFIN and Enable Banking cap a request at 90 days, counting both ends.
+	firstImport = 89 * 24 * time.Hour
 )
+
+// errNotConnected means the bank has not been connected yet, so there is nothing to import.
+var errNotConnected = errors.New("not connected")
 
 type fetcher interface {
 	fetch(ctx context.Context, start time.Time) ([]transaction, []string, error)
@@ -29,8 +31,11 @@ type importStatus struct {
 	LastSuccessful time.Time
 }
 
-// importer runs one import at a time, on a timer and when asked.
+// importer imports from one source, one run at a time, on a timer and when asked.
 type importer struct {
+	name   string        // used in logs and saved settings, e.g. "simplefin"
+	every  time.Duration // how often it runs by itself
+	minGap time.Duration // how soon "Import now" may run again
 	db     *store
 	source fetcher
 	now    func() time.Time
@@ -40,19 +45,17 @@ type importer struct {
 	status  importStatus
 }
 
-// Import times are saved, so restarting the app does not use up SimpleFIN's daily limit.
-const (
-	lastAttemptKey = "simplefin_last_attempt"
-	lastSuccessKey = "simplefin_last_success"
-)
+// Import times are saved, so restarting the app does not use up a bank's daily limit.
+func (im *importer) lastAttemptKey() string { return im.name + "_last_attempt" }
+func (im *importer) lastSuccessKey() string { return im.name + "_last_success" }
 
-func newImporter(db *store, source fetcher) (*importer, error) {
-	im := &importer{db: db, source: source, now: time.Now}
+func newImporter(db *store, name string, every, minGap time.Duration, source fetcher) (*importer, error) {
+	im := &importer{name: name, every: every, minGap: minGap, db: db, source: source, now: time.Now}
 	var err error
-	if im.status.At, err = db.timeSetting(lastAttemptKey); err != nil {
+	if im.status.At, err = db.timeSetting(im.lastAttemptKey()); err != nil {
 		return nil, err
 	}
-	if im.status.LastSuccessful, err = db.timeSetting(lastSuccessKey); err != nil {
+	if im.status.LastSuccessful, err = db.timeSetting(im.lastSuccessKey()); err != nil {
 		return nil, err
 	}
 	return im, nil
@@ -60,7 +63,7 @@ func newImporter(db *store, source fetcher) (*importer, error) {
 
 func (im *importer) loop(ctx context.Context) {
 	im.mu.Lock()
-	wait := importEvery - im.now().Sub(im.status.At)
+	wait := im.every - im.now().Sub(im.status.At)
 	im.mu.Unlock()
 	for {
 		select {
@@ -69,14 +72,14 @@ func (im *importer) loop(ctx context.Context) {
 		case <-time.After(max(wait, 0)):
 		}
 		im.run(ctx)
-		wait = importEvery
+		wait = im.every
 	}
 }
 
 // tryRun starts an import now, unless one ran very recently. It reports whether it started one.
 func (im *importer) tryRun(ctx context.Context) bool {
 	im.mu.Lock()
-	recent := im.now().Sub(im.status.At) < minImportGap
+	recent := im.now().Sub(im.status.At) < im.minGap
 	im.mu.Unlock()
 	if recent {
 		return false
@@ -92,12 +95,26 @@ func (im *importer) run(ctx context.Context) {
 		return
 	}
 	im.running = true
-	last := im.status.LastSuccessful
+	status := importStatus{At: im.now(), LastSuccessful: im.status.LastSuccessful}
 	im.mu.Unlock()
 
-	status := importStatus{At: im.now(), LastSuccessful: last}
-	if err := im.db.setTime(lastAttemptKey, status.At); err != nil {
-		slog.Error("save import time", "err", err)
+	start := status.At.Add(-firstImport)
+	if !status.LastSuccessful.IsZero() {
+		if since := status.LastSuccessful.Add(-importOverlap); since.After(start) {
+			start = since
+		}
+	}
+	txns, warnings, err := im.source.fetch(ctx, start)
+	if errors.Is(err, errNotConnected) {
+		// Not an attempt: nothing was asked of the bank.
+		im.mu.Lock()
+		im.running = false
+		im.mu.Unlock()
+		return
+	}
+
+	if err := im.db.setTime(im.lastAttemptKey(), status.At); err != nil {
+		slog.Error("save import time", "source", im.name, "err", err)
 	}
 	defer func() {
 		im.mu.Lock()
@@ -106,25 +123,20 @@ func (im *importer) run(ctx context.Context) {
 		im.mu.Unlock()
 	}()
 
-	start := im.now().Add(-firstImport)
-	if !last.IsZero() {
-		start = last.Add(-importOverlap)
-	}
-	txns, warnings, err := im.source.fetch(ctx, start)
 	status.Warnings = warnings
 	for _, w := range warnings {
-		slog.Warn("bank warning", "source", "simplefin", "warning", w)
+		slog.Warn("bank warning", "source", im.name, "warning", w)
 	}
 	if err != nil {
 		status.Error = err.Error()
-		slog.Error("import failed", "source", "simplefin", "err", err)
+		slog.Error("import failed", "source", im.name, "err", err)
 		return
 	}
 	for _, t := range txns {
 		isNew, err := im.db.addTransaction(t)
 		if err != nil {
 			status.Error = err.Error()
-			slog.Error("save transaction", "err", err)
+			slog.Error("save transaction", "source", im.name, "err", err)
 			return
 		}
 		if isNew {
@@ -132,10 +144,10 @@ func (im *importer) run(ctx context.Context) {
 		}
 	}
 	status.LastSuccessful = status.At
-	if err := im.db.setTime(lastSuccessKey, status.At); err != nil {
-		slog.Error("save import time", "err", err)
+	if err := im.db.setTime(im.lastSuccessKey(), status.At); err != nil {
+		slog.Error("save import time", "source", im.name, "err", err)
 	}
-	slog.Info("import done", "source", "simplefin", "fetched", len(txns), "new", status.New,
+	slog.Info("import done", "source", im.name, "fetched", len(txns), "new", status.New,
 		"since", start.Format(time.DateOnly), "warnings", strings.Join(warnings, "; "))
 }
 

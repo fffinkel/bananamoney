@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -18,9 +21,16 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 }).ParseFS(templateFiles, "templates/*.html"))
 
 type app struct {
-	db       *store
-	auth     *auth
-	importer *importer // nil when no bank is set up
+	db      *store
+	auth    *auth
+	sources []*source // the banks that are set up, in the order shown
+}
+
+// source is one way transactions come in.
+type source struct {
+	Label    string // shown on the page, e.g. "Capital One"
+	importer *importer
+	eb       *enableBanking // set when the bank needs a consent given through Enable Banking
 }
 
 func (a *app) routes() http.Handler {
@@ -31,6 +41,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /logout", a.logout)
 	mux.Handle("GET /{$}", a.requireLogin(a.transactions))
 	mux.Handle("POST /import", a.requireLogin(a.importNow))
+	mux.Handle("POST /enablebanking/connect", a.requireLogin(a.ebConnect))
+	mux.Handle("GET /enablebanking/callback", a.requireLogin(a.ebCallback))
 	return mux
 }
 
@@ -63,7 +75,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   int(sessionAge.Seconds()),
 		HttpOnly: true,
-		Secure:   r.Header.Get("X-Forwarded-Proto") == "https" || r.TLS != nil,
+		Secure:   isHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -81,20 +93,110 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
 		return
 	}
-	data := map[string]any{"Transactions": list, "Importer": a.importer != nil}
-	if a.importer != nil {
-		status, running := a.importer.currentStatus()
-		data["Status"], data["Running"] = status, running
+	type sourceView struct {
+		Label, Name     string
+		Status          importStatus
+		Running         bool
+		NeedsConnect    bool      // the bank needs a consent before anything can be imported
+		ConsentUntil    time.Time // when the consent ends, if there is one
+		ConsentEndsSoon bool
 	}
-	render(w, "transactions.html", data)
+	var views []sourceView
+	for _, s := range a.sources {
+		v := sourceView{Label: s.Label, Name: s.importer.name}
+		v.Status, v.Running = s.importer.currentStatus()
+		if s.eb != nil {
+			l, ok, err := s.eb.link()
+			if err != nil {
+				slog.Error("read bank consent", "source", v.Name, "err", err)
+			}
+			v.NeedsConnect = !ok || time.Now().After(l.ValidUntil)
+			v.ConsentUntil = l.ValidUntil
+			v.ConsentEndsSoon = ok && time.Until(l.ValidUntil) < 14*24*time.Hour
+		}
+		views = append(views, v)
+	}
+	render(w, "transactions.html", map[string]any{
+		"Transactions": list, "Sources": views, "Message": r.URL.Query().Get("message"),
+	})
+}
+
+func (a *app) source(name string) *source {
+	for _, s := range a.sources {
+		if s.importer.name == name {
+			return s
+		}
+	}
+	return nil
 }
 
 func (a *app) importNow(w http.ResponseWriter, r *http.Request) {
-	if a.importer != nil {
+	if s := a.source(r.FormValue("source")); s != nil {
 		// Not the request's context: the import should finish even if the page is closed.
-		a.importer.tryRun(context.Background())
+		s.importer.tryRun(context.Background())
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+const stateCookie = "eb_state"
+
+// ebConnect sends the user to their bank to give consent.
+func (a *app) ebConnect(w http.ResponseWriter, r *http.Request) {
+	s := a.source(ebSource)
+	if s == nil {
+		http.NotFound(w, r)
+		return
+	}
+	// state ties the bank's redirect back to this browser, so nobody else can plant a consent.
+	b := make([]byte, 16)
+	rand.Read(b)
+	state := base64.RawURLEncoding.EncodeToString(b)
+	authURL, err := s.eb.startAuth(r.Context(), state)
+	if err != nil {
+		slog.Error("start bank consent", "err", err)
+		redirectWithMessage(w, r, "Could not start: "+err.Error())
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: state, Path: "/enablebanking/", MaxAge: 900,
+		HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteLaxMode})
+	http.Redirect(w, r, authURL, http.StatusSeeOther)
+}
+
+// ebCallback is where the bank sends the user back, with a code or an error.
+func (a *app) ebCallback(w http.ResponseWriter, r *http.Request) {
+	s := a.source(ebSource)
+	if s == nil {
+		http.NotFound(w, r)
+		return
+	}
+	c, err := r.Cookie(stateCookie)
+	if err != nil || c.Value == "" || c.Value != r.FormValue("state") {
+		redirectWithMessage(w, r, "That bank link was not started here, or took longer than 15 minutes. Try again.")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: stateCookie, Path: "/enablebanking/", MaxAge: -1})
+	if e := r.FormValue("error"); e != "" {
+		slog.Warn("bank consent refused", "error", e, "description", r.FormValue("error_description"))
+		redirectWithMessage(w, r, "The bank did not give consent: "+r.FormValue("error_description"))
+		return
+	}
+	link, err := s.eb.finishAuth(r.Context(), r.FormValue("code"))
+	if err != nil {
+		slog.Error("finish bank consent", "err", err)
+		redirectWithMessage(w, r, "Could not finish: "+err.Error())
+		return
+	}
+	slog.Info("bank connected", "source", ebSource, "accounts", len(link.Accounts), "valid_until", link.ValidUntil)
+	go s.importer.run(context.Background())
+	redirectWithMessage(w, r, fmt.Sprintf("Connected %d account(s). Importing now.", len(link.Accounts)))
+}
+
+func redirectWithMessage(w http.ResponseWriter, r *http.Request, msg string) {
+	http.Redirect(w, r, "/?"+url.Values{"message": {msg}}.Encode(), http.StatusSeeOther)
+}
+
+func isHTTPS(r *http.Request) bool {
+	return r.Header.Get("X-Forwarded-Proto") == "https" || r.TLS != nil
 }
 
 func render(w http.ResponseWriter, name string, data any) {

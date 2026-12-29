@@ -3,15 +3,25 @@
   <h1>Transactions</h1>
   <form method="post" action="/logout"><button type="submit">Log out</button></form>
 </header>
-{{if .Importer}}
-<div>
-  {{if .Running}}Importing…
-  {{else if .Status.At.IsZero}}No import yet.
-  {{else}}Last import {{.Status.At.Format "2006-01-02 15:04 MST"}}: {{if .Status.Error}}<span class="error">failed: {{.Status.Error}}</span>{{else}}{{.Status.New}} new.{{end}}
+{{if .Message}}<p class="message">{{.Message}}</p>{{end}}
+{{range .Sources}}
+<div class="source">
+  <strong>{{.Label}}</strong>:
+  {{if .NeedsConnect}}
+    {{if .ConsentUntil.IsZero}}not connected yet.{{else}}<span class="error">consent ended {{.ConsentUntil.Format "2006-01-02"}}.</span>{{end}}
+  {{else}}
+    {{if .Running}}importing…
+    {{else if .Status.At.IsZero}}no import yet.
+    {{else}}last import {{.Status.At.Format "2006-01-02 15:04 MST"}}: {{if .Status.Error}}<span class="error">failed: {{.Status.Error}}</span>{{else}}{{.Status.New}} new.{{end}}
+    {{end}}
+    <form method="post" action="/import" class="inline"><input type="hidden" name="source" value="{{.Name}}"><button type="submit">Import now</button></form>
   {{end}}
-  <form method="post" action="/import" style="display:inline"><button type="submit">Import now</button></form>
+  {{if not .ConsentUntil.IsZero}}{{if not .NeedsConnect}}<span {{if .ConsentEndsSoon}}class="error"{{end}}>Consent until {{.ConsentUntil.Format "2006-01-02"}}.</span>{{end}}{{end}}
+  {{if or .NeedsConnect .ConsentEndsSoon}}
+    <form method="post" action="/enablebanking/connect" class="inline"><button type="submit">Connect {{.Label}}</button></form>
+  {{end}}
+  {{range .Status.Warnings}}<div class="error">Bank says: {{.}}</div>{{end}}
 </div>
-{{range .Status.Warnings}}<p class="error">Bank says: {{.}}</p>{{end}}
 {{end}}
 {{if .Transactions}}
 <table>

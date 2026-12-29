@@ -70,7 +70,7 @@ func TestImporterRemembersAcrossRestarts(t *testing.T) {
 	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 	f := &fakeFetcher{txns: []transaction{{Source: "simplefin", SourceID: "a/1", Date: now, Currency: "USD"}}}
 
-	im, err := newImporter(a.db, f)
+	im, err := newImporter(a.db, "simplefin", 6*time.Hour, 15*time.Minute, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestImporterRemembersAcrossRestarts(t *testing.T) {
 	}
 
 	// A restart: the new importer knows when the last one ran.
-	im, err = newImporter(a.db, f)
+	im, err = newImporter(a.db, "simplefin", 6*time.Hour, 15*time.Minute, f)
 	if err != nil {
 		t.Fatal(err)
 	}

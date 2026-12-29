@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -106,6 +107,29 @@ func (s *store) timeSetting(name string) (time.Time, error) {
 func (s *store) setTime(name string, t time.Time) error {
 	_, err := s.Exec(`INSERT INTO settings (name, value) VALUES (?, ?)
 		ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, t.UTC().Format(time.RFC3339))
+	return err
+}
+
+// getJSON reads a setting saved by setJSON into v. It reports whether there was one.
+func (s *store) getJSON(name string, v any) (bool, error) {
+	var b []byte
+	err := s.QueryRow(`SELECT value FROM settings WHERE name = ?`, name).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, json.Unmarshal(b, v)
+}
+
+func (s *store) setJSON(name string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	_, err = s.Exec(`INSERT INTO settings (name, value) VALUES (?, ?)
+		ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, b)
 	return err
 }
 

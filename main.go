@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -33,19 +34,39 @@ func main() {
 	}
 
 	app := &app{db: db, auth: newAuth(password, key)}
+	addSource := func(label, name string, every, minGap time.Duration, f fetcher, eb *enableBanking) {
+		im, err := newImporter(db, name, every, minGap, f)
+		if err != nil {
+			log.Error("load import times", "source", name, "err", err)
+			os.Exit(1)
+		}
+		app.sources = append(app.sources, &source{Label: label, importer: im, eb: eb})
+		go im.loop(context.Background())
+	}
+
 	if u := os.Getenv("BANANAMONEY_SIMPLEFIN_URL"); u != "" {
 		sf, err := newSimplefin(u)
 		if err != nil {
 			log.Error("SimpleFIN", "err", err)
 			os.Exit(1)
 		}
-		if app.importer, err = newImporter(db, sf); err != nil {
-			log.Error("load import times", "err", err)
+		// SimpleFIN allows about 24 requests a day.
+		addSource("Capital One", "simplefin", 6*time.Hour, 15*time.Minute, sf, nil)
+	} else {
+		log.Warn("BANANAMONEY_SIMPLEFIN_URL is not set, so Capital One is not imported")
+	}
+
+	if id := os.Getenv("BANANAMONEY_ENABLEBANKING_APP_ID"); id != "" {
+		redirect := strings.TrimSuffix(env("BANANAMONEY_URL", "http://localhost:8080"), "/") + "/enablebanking/callback"
+		eb, err := newEnableBanking(id, os.Getenv("BANANAMONEY_ENABLEBANKING_KEY"), redirect, db)
+		if err != nil {
+			log.Error("Enable Banking", "err", err)
 			os.Exit(1)
 		}
-		go app.importer.loop(context.Background())
+		// Banks may refuse more than 4 requests a day made without you present.
+		addSource("Santander", ebSource, 8*time.Hour, time.Hour, eb, eb)
 	} else {
-		log.Warn("BANANAMONEY_SIMPLEFIN_URL is not set, so nothing is imported")
+		log.Warn("BANANAMONEY_ENABLEBANKING_APP_ID is not set, so Santander is not imported")
 	}
 
 	addr := env("BANANAMONEY_ADDR", ":8080")
