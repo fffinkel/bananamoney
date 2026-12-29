@@ -43,6 +43,8 @@ Then open http://localhost:8080.
 | `BANANAMONEY_SIMPLEFIN_URL` | (none: no Capital One) | SimpleFIN access URL |
 | `BANANAMONEY_ENABLEBANKING_APP_ID` | (none: no Santander) | Enable Banking application ID |
 | `BANANAMONEY_ENABLEBANKING_KEY` | | Its private key, as PEM text |
+| `BANANAMONEY_NTFY_TOPIC` | (none: no notifications) | [ntfy](https://ntfy.sh) topic told about new transactions. Counts only, never amounts |
+| `BANANAMONEY_NTFY_SERVER` | `https://ntfy.sh` | ntfy server |
 
 ## Deploy
 

@@ -39,6 +39,8 @@ type importer struct {
 	db     *store
 	source fetcher
 	now    func() time.Time
+	// onNew is called after an import that added transactions. It may be nil.
+	onNew func(added int)
 
 	mu      sync.Mutex
 	running bool
@@ -149,6 +151,9 @@ func (im *importer) run(ctx context.Context) {
 	}
 	slog.Info("import done", "source", im.name, "fetched", len(txns), "new", status.New,
 		"since", start.Format(time.DateOnly), "warnings", strings.Join(warnings, "; "))
+	if status.New > 0 && im.onNew != nil {
+		im.onNew(status.New)
+	}
 }
 
 func (im *importer) currentStatus() (importStatus, bool) {

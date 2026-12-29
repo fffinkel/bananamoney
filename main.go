@@ -34,11 +34,32 @@ func main() {
 	}
 
 	app := &app{db: db, auth: newAuth(password, key)}
+	baseURL := strings.TrimSuffix(env("BANANAMONEY_URL", "http://localhost:8080"), "/")
+
+	var notifier *ntfy
+	if topic := os.Getenv("BANANAMONEY_NTFY_TOPIC"); topic != "" {
+		notifier = newNtfy(env("BANANAMONEY_NTFY_SERVER", "https://ntfy.sh"), topic, baseURL+"/categorize")
+	} else {
+		log.Warn("BANANAMONEY_NTFY_TOPIC is not set, so new transactions send no notification")
+	}
+
 	addSource := func(label, name string, every, minGap time.Duration, f fetcher, eb *enableBanking) {
 		im, err := newImporter(db, name, every, minGap, f)
 		if err != nil {
 			log.Error("load import times", "source", name, "err", err)
 			os.Exit(1)
+		}
+		if notifier != nil {
+			im.onNew = func(added int) {
+				left, err := db.countUncategorized()
+				if err != nil {
+					log.Error("count uncategorized", "err", err)
+				}
+				title, msg := newTransactionsMessage(label, added, left)
+				if err := notifier.send(context.Background(), title, msg); err != nil {
+					log.Error("notify", "source", name, "err", err)
+				}
+			}
 		}
 		app.sources = append(app.sources, &source{Label: label, importer: im, eb: eb})
 		go im.loop(context.Background())
@@ -57,7 +78,7 @@ func main() {
 	}
 
 	if id := os.Getenv("BANANAMONEY_ENABLEBANKING_APP_ID"); id != "" {
-		redirect := strings.TrimSuffix(env("BANANAMONEY_URL", "http://localhost:8080"), "/") + "/enablebanking/callback"
+		redirect := baseURL + "/enablebanking/callback"
 		eb, err := newEnableBanking(id, os.Getenv("BANANAMONEY_ENABLEBANKING_KEY"), redirect, db)
 		if err != nil {
 			log.Error("Enable Banking", "err", err)
