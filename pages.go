@@ -49,7 +49,13 @@ func (a *app) settingsPage(w http.ResponseWriter, r *http.Request) {
 	for _, s := range a.sources {
 		labels[s.importer.name] = s.Label
 	}
-	render(w, "settings.html", pageData(r, "settings", map[string]any{"Accounts": accts, "Labels": labels}))
+	rules, err := a.db.skipRules()
+	if err != nil {
+		slog.Error("list skip rules", "err", err)
+		http.Error(w, "could not load settings", http.StatusInternalServerError)
+		return
+	}
+	render(w, "settings.html", a.pageData(r, "settings", map[string]any{"Accounts": accts, "Labels": labels, "SkipRules": rules}))
 }
 
 // saveAliases saves every alias on the form: fields named "alias:KEY".
@@ -79,7 +85,7 @@ func (a *app) categoriesPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load categories", http.StatusInternalServerError)
 		return
 	}
-	render(w, "categories.html", pageData(r, "categories", map[string]any{"Categories": cats}))
+	render(w, "categories.html", a.pageData(r, "categories", map[string]any{"Categories": cats}))
 }
 
 func (a *app) addCategory(w http.ResponseWriter, r *http.Request) {

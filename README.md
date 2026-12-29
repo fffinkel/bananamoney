@@ -14,13 +14,17 @@ which works only at home or over Tailscale.
 Pages:
 
 - **Transactions**: everything imported, newest first. Pick a category on each one; it
-  saves straight away. "Uncategorized" shows only the ones left to do.
+  saves straight away. "Uncategorized" shows only the ones left to do, each with a
+  suggested category: the one you most often gave the same merchant before.
+- **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
+  the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
+  and Z undoes.
 - **Categories**: add, rename and delete categories. Deleting one leaves its transactions
   uncategorized.
-- **Settings**: your own names for accounts, shown instead of the bank's.
+- **Settings**: your own names for accounts, shown instead of the bank's, and merchants
+  to get no suggestions for, like Amazon, whose purchases are always different.
 
-Planned: learning from past categories,
-Amazon and Glovo receipts from email, and weekly and monthly summaries.
+Planned: Amazon and Glovo receipts from email, and weekly and monthly summaries.
 
 ## Run it locally
 

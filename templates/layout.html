@@ -39,9 +39,10 @@
     </button>
     <div class="collapse navbar-collapse" id="nav">
       <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link{{if eq . "transactions"}} active{{end}}"{{if eq . "transactions"}} aria-current="page"{{end}} href="/">Transactions</a></li>
-        <li class="nav-item"><a class="nav-link{{if eq . "categories"}} active{{end}}"{{if eq . "categories"}} aria-current="page"{{end}} href="/categories">Categories</a></li>
-        <li class="nav-item"><a class="nav-link{{if eq . "settings"}} active{{end}}"{{if eq . "settings"}} aria-current="page"{{end}} href="/settings">Settings</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq .Page "transactions"}} active{{end}}"{{if eq .Page "transactions"}} aria-current="page"{{end}} href="/">Transactions</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq .Page "categorize"}} active{{end}}"{{if eq .Page "categorize"}} aria-current="page"{{end}} href="/categorize">Categorize{{if .UncategorizedCount}} <span class="badge rounded-pill text-bg-primary">{{.UncategorizedCount}}</span>{{end}}</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq .Page "categories"}} active{{end}}"{{if eq .Page "categories"}} aria-current="page"{{end}} href="/categories">Categories</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq .Page "settings"}} active{{end}}"{{if eq .Page "settings"}} aria-current="page"{{end}} href="/settings">Settings</a></li>
       </ul>
       <form method="post" action="/logout"><button class="btn btn-outline-secondary btn-sm" type="submit">Log out</button></form>
     </div>

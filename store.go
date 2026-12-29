@@ -45,6 +45,10 @@ var migrations = []string{
 	// Deleting a category leaves its transactions uncategorized.
 	`ALTER TABLE transactions ADD COLUMN category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL`,
 	`CREATE INDEX transactions_category ON transactions (category_id)`,
+
+	// Merchants whose transactions are always different, like Amazon: they get no
+	// suggestions, and teach none. Matched anywhere in the name, ignoring case.
+	`CREATE TABLE skip_rules (id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE COLLATE NOCASE)`,
 }
 
 type store struct{ *sql.DB }
@@ -303,4 +307,51 @@ func (s *store) setCategory(transactionID, categoryID int64) error {
 		return fmt.Errorf("no transaction %d", transactionID)
 	}
 	return nil
+}
+
+type skipRule struct {
+	ID      int64
+	Pattern string
+}
+
+func (s *store) skipRules() ([]skipRule, error) {
+	rows, err := s.Query(`SELECT id, pattern FROM skip_rules ORDER BY pattern COLLATE NOCASE`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []skipRule
+	for rows.Next() {
+		var r skipRule
+		if err := rows.Scan(&r.ID, &r.Pattern); err != nil {
+			return nil, err
+		}
+		list = append(list, r)
+	}
+	return list, rows.Err()
+}
+
+var errDuplicateRule = errors.New("that merchant is already on the list")
+
+func (s *store) addSkipRule(pattern string) error {
+	pattern = strings.TrimSpace(pattern)
+	if pattern == "" {
+		return errors.New("type part of the merchant's name")
+	}
+	_, err := s.Exec(`INSERT INTO skip_rules (pattern) VALUES (?)`, pattern)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+		return errDuplicateRule
+	}
+	return err
+}
+
+func (s *store) deleteSkipRule(id int64) error {
+	_, err := s.Exec(`DELETE FROM skip_rules WHERE id = ?`, id)
+	return err
+}
+
+func (s *store) countUncategorized() (int, error) {
+	var n int
+	err := s.QueryRow(`SELECT count(*) FROM transactions WHERE category_id IS NULL`).Scan(&n)
+	return n, err
 }

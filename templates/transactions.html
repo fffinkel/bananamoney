@@ -1,5 +1,5 @@
 {{template "head"}}
-{{template "nav" .Page}}
+{{template "nav" .}}
 <main class="container">
 {{template "message" .}}
 
@@ -49,9 +49,12 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h4 mb-0">Transactions</h1>
+  <div class="d-flex gap-2">
+  {{if .UncategorizedCount}}<a class="btn btn-primary btn-sm" href="/categorize">Categorize {{.UncategorizedCount}}</a>{{end}}
   <div class="btn-group btn-group-sm" role="group" aria-label="Show">
     <a class="btn btn-outline-secondary{{if not .Uncategorized}} active{{end}}" href="/">All</a>
     <a class="btn btn-outline-secondary{{if .Uncategorized}} active{{end}}" href="/?show=uncategorized">Uncategorized</a>
+  </div>
   </div>
 </div>
 {{if not .Categories}}
@@ -67,7 +70,7 @@
     <th class="text-end">Amount</th><th>Category</th>
   </tr></thead>
   <tbody>
-  {{$cats := .Categories}}{{$back := "/"}}{{if .Uncategorized}}{{$back = "/?show=uncategorized"}}{{end}}
+  {{$cats := .Categories}}{{$sug := .Suggested}}{{$skip := .Skipped}}{{$back := "/"}}{{if .Uncategorized}}{{$back = "/?show=uncategorized"}}{{end}}
   {{range .Transactions}}
     <tr>
       <td class="text-nowrap text-body-secondary small">{{.Date.Format "2 Jan"}}<span class="d-none d-lg-inline"> {{.Date.Format "2006"}}</span></td>
@@ -87,6 +90,13 @@
           </select>
           <noscript><button class="btn btn-sm btn-secondary mt-1" type="submit">Save</button></noscript>
         </form>
+        {{$s := index $sug .ID}}{{$k := index $skip .ID}}
+        {{if $s.CategoryID}}
+        <button type="button" class="btn btn-link btn-sm p-0 accept-suggestion" data-category="{{$s.CategoryID}}"
+                title="{{$s.Count}} of {{$s.Total}} earlier ones went here">Suggested: {{$s.CategoryName}} ✓</button>
+        {{else if $k}}
+        <div class="small text-body-secondary">No suggestions for {{$k}}</div>
+        {{end}}
       </td>
     </tr>
   {{end}}
@@ -95,6 +105,15 @@
 </div>
 </div>
 <script>
+// "Suggested: X" picks X in the menu next to it, which saves it.
+document.querySelectorAll("button.accept-suggestion").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const sel = btn.closest("td").querySelector("select");
+    sel.value = btn.dataset.category;
+    sel.dispatchEvent(new Event("change"));
+    btn.remove();
+  });
+});
 // Saves a category as soon as it is picked, without reloading the page.
 document.querySelectorAll("form.category select").forEach(sel => {
   sel.addEventListener("change", async () => {

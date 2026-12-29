@@ -1,5 +1,5 @@
 {{template "head"}}
-{{template "nav" .Page}}
+{{template "nav" .}}
 <main class="container">
 {{template "message" .}}
 <h1 class="h4 mb-3">Settings</h1>
@@ -28,6 +28,28 @@
     </form>
     {{else}}
     <p class="text-body-secondary mb-0">Accounts appear here after their first import.</p>
+    {{end}}
+  </div>
+</div>
+
+<div class="card shadow-sm mt-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">No suggestions for</h2>
+    <p class="text-body-secondary small">Merchants whose purchases are always different, like Amazon. Their
+      transactions get no suggested category, and don't teach one. Matches any part of the name, ignoring capitals.</p>
+    <form method="post" action="/settings/skip" class="row g-2 align-items-center mb-3">
+      <div class="col-sm-8 col-md-6"><input class="form-control" name="pattern" placeholder="e.g. amazon" aria-label="Merchant" required></div>
+      <div class="col-auto"><button class="btn btn-primary" type="submit">Add</button></div>
+    </form>
+    {{if .SkipRules}}
+    <ul class="list-group">
+    {{range .SkipRules}}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        {{.Pattern}}
+        <form method="post" action="/settings/skip/{{.ID}}/delete"><button class="btn btn-outline-danger btn-sm" type="submit">Remove</button></form>
+      </li>
+    {{end}}
+    </ul>
     {{end}}
   </div>
 </div>

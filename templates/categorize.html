@@ -1,0 +1,250 @@
+{{template "head"}}
+<style>
+  .swipe-area { max-width: 30rem; margin: 0 auto; }
+  .tx-card { touch-action: pan-y; user-select: none; cursor: grab; position: relative; }
+  .tx-card.dragging { cursor: grabbing; transition: none; }
+  .tx-card.settle { transition: transform .2s ease-out; }
+  .tx-card.fly { transition: transform .25s ease-in, opacity .25s ease-in; opacity: 0; }
+  .stamp { position: absolute; top: 1rem; padding: .2rem .6rem; border: 3px solid; border-radius: .5rem;
+           font-weight: 700; font-size: 1.1rem; opacity: 0; pointer-events: none; text-transform: uppercase; }
+  .stamp.accept { left: 1rem; color: var(--bs-success); transform: rotate(-12deg); }
+  .stamp.skip { right: 1rem; color: var(--bs-secondary); transform: rotate(12deg); }
+  .tx-amount { font-size: 2rem; font-variant-numeric: tabular-nums; }
+  .cat-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+  kbd { font-size: .75rem; }
+</style>
+{{template "nav" .}}
+<main class="container">
+<div class="swipe-area">
+  {{if not .Categories}}
+  <div class="alert alert-info"><a href="/categories" class="alert-link">Add some categories</a> first, then come back here.</div>
+  {{else}}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Categorize</h1>
+    <div class="d-flex align-items-center gap-2">
+      <span id="left" class="text-body-secondary small"></span>
+      <button id="undo" class="btn btn-outline-secondary btn-sm" type="button" disabled>Undo</button>
+    </div>
+  </div>
+
+  <div id="error" class="alert alert-danger d-none" role="alert"></div>
+  <div id="loading" class="text-center text-body-secondary py-5">Loading…</div>
+
+  <div id="done" class="text-center py-5 d-none">
+    <div class="display-6 mb-2">🎉</div>
+    <p class="lead" id="done-text">All done.</p>
+    <button id="again" class="btn btn-primary d-none" type="button">Go through the skipped ones</button>
+    <a class="btn btn-outline-secondary" href="/">Back to transactions</a>
+  </div>
+
+  <div id="current" class="d-none">
+    <div id="card" class="card shadow tx-card mb-3">
+      <span class="stamp accept" id="stamp-accept"></span>
+      <span class="stamp skip">Skip</span>
+      <div class="card-body p-4 text-center">
+        <div class="small text-body-secondary mb-2" id="tx-date"></div>
+        <h2 class="h4 mb-1" id="tx-title"></h2>
+        <div class="small text-body-secondary text-break mb-3" id="tx-description"></div>
+        <div class="tx-amount mb-1" id="tx-amount"></div>
+        <div class="small text-body-secondary" id="tx-account"></div>
+      </div>
+    </div>
+
+    <div id="suggestion" class="mb-3"></div>
+
+    <div class="cat-grid mb-3" id="categories">
+      {{range $i, $c := .Categories}}
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-id="{{$c.ID}}">{{if lt $i 9}}<kbd class="me-1">{{add $i 1}}</kbd>{{end}}{{$c.Name}}</button>
+      {{end}}
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center">
+      <button id="skip" class="btn btn-outline-secondary" type="button">← Skip</button>
+      <span class="small text-body-secondary d-none d-md-inline"><kbd>←</kbd> skip · <kbd>→</kbd> accept · <kbd>Z</kbd> undo</span>
+    </div>
+  </div>
+  {{end}}
+</div>
+</main>
+{{if .Categories}}
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let queue = [], pos = 0, skipped = 0;
+  const history = []; // what Undo takes back: {pos, item, categorized}
+
+  async function load() {
+    $("loading").classList.remove("d-none");
+    $("done").classList.add("d-none");
+    try {
+      const resp = await fetch("/categorize/queue");
+      if (!resp.ok) throw new Error(resp.statusText);
+      queue = await resp.json();
+    } catch (e) { return fail("Could not load transactions: " + e.message); }
+    pos = 0; skipped = 0; history.length = 0;
+    $("loading").classList.add("d-none");
+    show();
+  }
+
+  function fail(msg) {
+    $("error").textContent = msg;
+    $("error").classList.remove("d-none");
+    $("loading").classList.add("d-none");
+  }
+
+  function show() {
+    $("error").classList.add("d-none");
+    $("undo").disabled = history.length === 0;
+    const left = queue.length - pos;
+    $("left").textContent = left > 0 ? left + " left" : "";
+    if (left <= 0) {
+      $("current").classList.add("d-none");
+      $("done").classList.remove("d-none");
+      $("done-text").textContent = skipped ? "Done, except the " + skipped + " you skipped." : "All done. Everything has a category.";
+      $("again").classList.toggle("d-none", skipped === 0);
+      return;
+    }
+    $("done").classList.add("d-none");
+    $("current").classList.remove("d-none");
+    const t = queue[pos];
+    $("tx-date").textContent = t.date;
+    $("tx-title").textContent = t.title;
+    $("tx-description").textContent = t.description !== t.title ? t.description : "";
+    $("tx-amount").textContent = t.amount;
+    $("tx-amount").className = "tx-amount mb-1" + (t.money_in ? " text-success" : "");
+    $("tx-account").textContent = t.account;
+
+    const box = $("suggestion");
+    box.replaceChildren();
+    document.querySelectorAll("#categories button").forEach(b => {
+      const yes = t.suggestion && Number(b.dataset.id) === t.suggestion.CategoryID;
+      b.classList.toggle("btn-success", !!yes);
+      b.classList.toggle("btn-outline-secondary", !yes);
+    });
+    if (t.suggestion) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-success btn-lg w-100";
+      btn.textContent = "✓ " + t.suggestion.CategoryName + "  →";
+      btn.onclick = accept;
+      const why = document.createElement("div");
+      why.className = "small text-body-secondary text-center mt-1";
+      why.textContent = t.suggestion.Count + " of " + t.suggestion.Total + " earlier ones from here went in " + t.suggestion.CategoryName + ".";
+      box.append(btn, why);
+      $("stamp-accept").textContent = t.suggestion.CategoryName;
+    } else {
+      const note = document.createElement("div");
+      note.className = "text-body-secondary small text-center";
+      note.textContent = t.skip_rule ? "No suggestions for " + t.skip_rule + ". Pick a category below."
+                                     : "Nothing to go on yet. Pick a category below.";
+      box.append(note);
+      $("stamp-accept").textContent = "";
+    }
+    resetCard();
+  }
+
+  async function categorize(categoryID, direction) {
+    const t = queue[pos];
+    const body = new URLSearchParams({category: categoryID});
+    const resp = await fetch("/transactions/" + t.id + "/category",
+      {method: "POST", body, headers: {"X-Requested-With": "fetch"}}).catch(() => null);
+    if (!resp || !resp.ok) { resetCard(); return fail("Could not save. Try again."); }
+    history.push({pos, categorized: true});
+    advance(direction);
+  }
+
+  function accept() {
+    const t = queue[pos];
+    if (t && t.suggestion) categorize(t.suggestion.CategoryID, 1);
+    else resetCard();
+  }
+
+  function skip() {
+    if (pos >= queue.length) return;
+    history.push({pos, categorized: false});
+    skipped++;
+    advance(-1);
+  }
+
+  function advance(direction) {
+    const card = $("card");
+    card.classList.remove("dragging", "settle");
+    card.classList.add("fly");
+    card.style.transform = "translateX(" + direction * 120 + "%) rotate(" + direction * 20 + "deg)";
+    setTimeout(() => { pos++; show(); }, 200);
+  }
+
+  async function undo() {
+    const last = history.pop();
+    if (!last) return;
+    if (last.categorized) {
+      const resp = await fetch("/transactions/" + queue[last.pos].id + "/category",
+        {method: "POST", body: new URLSearchParams({category: 0}), headers: {"X-Requested-With": "fetch"}}).catch(() => null);
+      if (!resp || !resp.ok) { history.push(last); return fail("Could not undo. Try again."); }
+    } else {
+      skipped--;
+    }
+    pos = last.pos;
+    show();
+  }
+
+  function resetCard() {
+    const card = $("card");
+    card.classList.remove("fly", "dragging");
+    card.classList.add("settle");
+    card.style.transform = "";
+    document.querySelectorAll(".stamp").forEach(s => s.style.opacity = 0);
+  }
+
+  // Swiping: drag the card right to accept the suggestion, left to skip.
+  let startX = null;
+  const card = $("card");
+  card.addEventListener("pointerdown", e => {
+    startX = e.clientX;
+    card.setPointerCapture(e.pointerId);
+    card.classList.remove("settle");
+    card.classList.add("dragging");
+  });
+  card.addEventListener("pointermove", e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    const canAccept = queue[pos] && queue[pos].suggestion;
+    const shown = dx > 0 && !canAccept ? dx / 4 : dx; // resists when there is nothing to accept
+    card.style.transform = "translateX(" + shown + "px) rotate(" + shown / 20 + "deg)";
+    document.querySelector(".stamp.accept").style.opacity = canAccept ? Math.min(Math.max(dx / 100, 0), 1) : 0;
+    document.querySelector(".stamp.skip").style.opacity = Math.min(Math.max(-dx / 100, 0), 1);
+  });
+  const release = e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (dx > 100) accept();
+    else if (dx < -100) skip();
+    else resetCard();
+  };
+  card.addEventListener("pointerup", release);
+  card.addEventListener("pointercancel", () => { startX = null; resetCard(); });
+
+  document.querySelectorAll("#categories button").forEach(b =>
+    b.addEventListener("click", () => categorize(Number(b.dataset.id), 1)));
+  $("skip").onclick = skip;
+  $("undo").onclick = undo;
+  $("again").onclick = load;
+
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowRight" || e.key === "Enter") accept();
+    else if (e.key === "ArrowLeft") skip();
+    else if (e.key === "z" || e.key === "Z") undo();
+    else if (/^[1-9]$/.test(e.key)) {
+      const b = document.querySelectorAll("#categories button")[Number(e.key) - 1];
+      if (b && pos < queue.length) b.click();
+    } else return;
+    e.preventDefault();
+  });
+
+  load();
+})();
+</script>
+{{end}}
+{{template "foot"}}

@@ -23,6 +23,7 @@ var staticFiles embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"money": money,
+	"add":   func(a, b int) int { return a + b },
 }).ParseFS(templateFiles, "templates/*.html"))
 
 type app struct {
@@ -56,6 +57,10 @@ func (a *app) routes() http.Handler {
 	mux.Handle("GET /enablebanking/callback", a.requireLogin(a.ebCallback))
 	mux.Handle("POST /transactions/{id}/category", a.requireLogin(a.setCategory))
 	mux.Handle("GET /settings", a.requireLogin(a.settingsPage))
+	mux.Handle("POST /settings/skip", a.requireLogin(a.addSkipRule))
+	mux.Handle("POST /settings/skip/{id}/delete", a.requireLogin(a.deleteSkipRule))
+	mux.Handle("GET /categorize", a.requireLogin(a.categorizePage))
+	mux.Handle("GET /categorize/queue", a.requireLogin(a.categorizeQueue))
 	mux.Handle("POST /settings/aliases", a.requireLogin(a.saveAliases))
 	mux.Handle("GET /categories", a.requireLogin(a.categoriesPage))
 	mux.Handle("POST /categories", a.requireLogin(a.addCategory))
@@ -141,8 +146,13 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load categories", http.StatusInternalServerError)
 		return
 	}
-	render(w, "transactions.html", pageData(r, "transactions", map[string]any{
+	suggested, skipped, err := a.suggestions(list)
+	if err != nil {
+		slog.Error("suggest categories", "err", err)
+	}
+	render(w, "transactions.html", a.pageData(r, "transactions", map[string]any{
 		"Transactions": list, "Sources": views, "Categories": cats, "Uncategorized": uncategorized,
+		"Suggested": suggested, "Skipped": skipped,
 	}))
 }
 
@@ -226,11 +236,17 @@ func redirectError(w http.ResponseWriter, r *http.Request, path, msg string) {
 	http.Redirect(w, r, path+"?"+url.Values{"message": {msg}, "kind": {"error"}}.Encode(), http.StatusSeeOther)
 }
 
-// pageData adds what every page needs: which page it is, for the menu, and any message.
-func pageData(r *http.Request, page string, data map[string]any) map[string]any {
+// pageData adds what every page needs: which page it is and how many transactions
+// are left to categorize, for the menu, and any message.
+func (a *app) pageData(r *http.Request, page string, data map[string]any) map[string]any {
 	data["Page"] = page
 	data["Message"] = r.URL.Query().Get("message")
 	data["MessageError"] = r.URL.Query().Get("kind") == "error"
+	n, err := a.db.countUncategorized()
+	if err != nil {
+		slog.Error("count uncategorized", "err", err)
+	}
+	data["UncategorizedCount"] = n
 	return data
 }
 
