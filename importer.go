@@ -14,7 +14,7 @@ const (
 	minImportGap = 15 * time.Minute
 	// Banks change recent transactions for a few days, so each import looks back this far.
 	importOverlap = 14 * 24 * time.Hour
-	firstImport   = 90 * 24 * time.Hour
+	firstImport   = 89 * 24 * time.Hour // SimpleFIN caps a request at 90 days, counting both ends
 )
 
 type fetcher interface {
