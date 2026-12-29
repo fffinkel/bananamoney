@@ -16,7 +16,7 @@ import (
 //go:embed templates
 var templateFiles embed.FS
 
-// Bootstrap (https://getbootstrap.com), served from here so pages need no other site.
+// Bootstrap (https://getbootstrap.com) and the icon, served from here so pages need no other site.
 //
 //go:embed static
 var staticFiles embed.FS
@@ -47,6 +47,10 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		static.ServeHTTP(w, r)
 	}))
+	// Browsers ask for this without reading the page first.
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/static/icon/banana.svg", http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /login", a.loginPage)
 	mux.HandleFunc("POST /login", a.login)

@@ -92,3 +92,14 @@ func loginRequest(password string) *http.Request {
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return r
 }
+
+func TestIcons(t *testing.T) {
+	h := testApp(t).routes()
+	for path, want := range map[string]int{"/static/icon/banana.svg": 200, "/static/icon/apple-touch-icon.png": 200, "/favicon.ico": 301} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != want {
+			t.Errorf("%s: %d, want %d", path, rec.Code, want)
+		}
+	}
+}
