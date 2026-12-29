@@ -29,7 +29,7 @@ Then open http://localhost:8080.
 ## Deploy
 
 Each push to `main` builds `ghcr.io/fffinkel/bananamoney:COMMIT`. To deploy it, set that
-tag in [`k8s/bananamoney.yaml`](https://github.com/fffinkel/homelab/blob/main/k8s/bananamoney.yaml)
+tag in [`k8s/bananamoney/resources.yaml`](https://github.com/fffinkel/homelab/blob/main/k8s/bananamoney/resources.yaml)
 in homelab and push. Argo CD rolls it out within a few minutes.
 
 The data is one SQLite file on one Pi's disk. Never commit data or secrets: this repo
