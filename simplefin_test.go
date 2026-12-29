@@ -49,7 +49,7 @@ func TestSimplefinFetch(t *testing.T) {
 	}
 	want := transaction{Source: "simplefin", SourceID: "acct1/t1", Account: "Capital One Venture",
 		Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), AmountMinor: -450, Currency: "USD",
-		Description: "SQ *COFFEE", Payee: "Coffee"}
+		Description: "SQ *COFFEE", Payee: "Coffee", AccountKey: "simplefin:acct1"}
 	if len(txns) != 1 || txns[0] != want || len(warnings) != 1 {
 		t.Fatalf("got %+v, warnings %v", txns, warnings)
 	}
@@ -68,7 +68,7 @@ func (f *fakeFetcher) fetch(_ context.Context, start time.Time) ([]transaction, 
 func TestImporterRemembersAcrossRestarts(t *testing.T) {
 	a := testApp(t)
 	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
-	f := &fakeFetcher{txns: []transaction{{Source: "simplefin", SourceID: "a/1", Date: now, Currency: "USD"}}}
+	f := &fakeFetcher{txns: []transaction{{Source: "simplefin", SourceID: "a/1", AccountKey: "simplefin:a", Date: now, Currency: "USD"}}}
 
 	im, err := newImporter(a.db, "simplefin", 6*time.Hour, 15*time.Minute, f)
 	if err != nil {

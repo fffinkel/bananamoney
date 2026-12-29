@@ -86,6 +86,7 @@ func (s *simplefin) fetch(ctx context.Context, start time.Time) (txns []transact
 				Source:      "simplefin",
 				SourceID:    a.ID + "/" + t.ID, // IDs are unique per account only
 				Account:     account,
+				AccountKey:  "simplefin:" + a.ID,
 				Date:        time.Unix(t.Posted, 0).UTC(),
 				AmountMinor: minor,
 				Currency:    a.Currency,

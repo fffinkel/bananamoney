@@ -73,7 +73,7 @@ func TestSessionExpiresAndRejectsTampering(t *testing.T) {
 
 func TestTransactionsImportOnce(t *testing.T) {
 	a := testApp(t)
-	tx := transaction{Source: "teller", SourceID: "txn_1", Account: "Checking",
+	tx := transaction{Source: "simplefin", SourceID: "acct/txn_1", Account: "Checking", AccountKey: "simplefin:acct",
 		Date: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), AmountMinor: -1234, Currency: "USD", Description: "Coffee"}
 	for i, wantNew := range []bool{true, false} {
 		isNew, err := a.db.addTransaction(tx)
@@ -81,7 +81,7 @@ func TestTransactionsImportOnce(t *testing.T) {
 			t.Fatalf("import %d: new=%v err=%v, want new=%v", i+1, isNew, err, wantNew)
 		}
 	}
-	list, err := a.db.recentTransactions(10)
+	list, err := a.db.listTransactions(10, false)
 	if err != nil || len(list) != 1 || money(list[0].AmountMinor, list[0].Currency) != "-12.34 USD" {
 		t.Fatalf("got %+v, %v", list, err)
 	}

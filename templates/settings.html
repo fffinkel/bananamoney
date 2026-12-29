@@ -1,0 +1,27 @@
+{{template "head"}}
+{{template "nav" .Page}}
+<h1>Settings</h1>
+{{if .Message}}<p class="message">{{.Message}}</p>{{end}}
+<h2>Account names</h2>
+{{if .Accounts}}
+<p>Give accounts your own names. Leave one empty to use the bank's name.</p>
+<form method="post" action="/settings/aliases">
+<table>
+  <thead><tr><th>Bank</th><th>Bank's name</th><th>Your name</th></tr></thead>
+  <tbody>
+  {{$labels := .Labels}}
+  {{range .Accounts}}
+    <tr>
+      <td>{{or (index $labels .Source) .Source}}</td>
+      <td>{{.Name}}</td>
+      <td><input class="alias" name="alias:{{.Key}}" value="{{.Alias}}" placeholder="{{.Name}}" aria-label="Name for {{.Name}}"></td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+<p><button type="submit">Save</button></p>
+</form>
+{{else}}
+<p>Accounts appear here after their first import.</p>
+{{end}}
+{{template "foot"}}

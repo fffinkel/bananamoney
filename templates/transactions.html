@@ -1,8 +1,6 @@
 {{template "head"}}
-<header>
-  <h1>Transactions</h1>
-  <form method="post" action="/logout"><button type="submit">Log out</button></form>
-</header>
+{{template "nav" .Page}}
+<h1>Transactions</h1>
 {{if .Message}}<p class="message">{{.Message}}</p>{{end}}
 {{range .Sources}}
 <div class="source">
@@ -23,20 +21,52 @@
   {{range .Status.Warnings}}<div class="error">Bank says: {{.}}</div>{{end}}
 </div>
 {{end}}
+<p>
+  {{if .Uncategorized}}<a href="/">All</a> · <strong>Uncategorized</strong>
+  {{else}}<strong>All</strong> · <a href="/?show=uncategorized">Uncategorized</a>{{end}}
+  {{if not .Categories}} · <a href="/categories">Add categories</a> to sort transactions.{{end}}
+</p>
 {{if .Transactions}}
 <table>
-  <thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Amount</th></tr></thead>
+  <thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Amount</th><th>Category</th></tr></thead>
   <tbody>
+  {{$cats := .Categories}}{{$back := "/"}}{{if .Uncategorized}}{{$back = "/?show=uncategorized"}}{{end}}
   {{range .Transactions}}
     <tr>
       <td>{{.Date.Format "2006-01-02"}}</td>
-      <td>{{if .Payee}}{{.Payee}}{{else}}{{.Description}}{{end}}</td>
+      <td title="{{.Description}}">{{if .Payee}}{{.Payee}}{{else}}{{.Description}}{{end}}</td>
       <td>{{.Account}}</td>
       <td class="amount">{{money .AmountMinor .Currency}}</td>
+      <td>
+        <form method="post" action="/transactions/{{.ID}}/category" class="category">
+          <input type="hidden" name="back" value="{{$back}}">
+          <select name="category" aria-label="Category">
+            <option value="0">(none)</option>
+            {{$current := .CategoryID}}
+            {{range $cats}}<option value="{{.ID}}"{{if eq .ID $current}} selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+          <noscript><button type="submit">Save</button></noscript>
+        </form>
+      </td>
     </tr>
   {{end}}
   </tbody>
 </table>
+<script>
+// Saves a category as soon as it is picked, without reloading the page.
+document.querySelectorAll("form.category select").forEach(sel => {
+  sel.addEventListener("change", async () => {
+    sel.classList.remove("saved", "failed");
+    const resp = await fetch(sel.form.action, {
+      method: "POST", body: new URLSearchParams(new FormData(sel.form)),
+      headers: {"X-Requested-With": "fetch"},
+    }).catch(() => null);
+    sel.classList.add(resp && resp.ok ? "saved" : "failed");
+  });
+});
+</script>
+{{else if .Uncategorized}}
+<p>Everything has a category.</p>
 {{else}}
 <p>No transactions yet.</p>
 {{end}}

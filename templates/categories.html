@@ -1,0 +1,35 @@
+{{template "head"}}
+{{template "nav" .Page}}
+<h1>Categories</h1>
+{{if .Message}}<p class="message">{{.Message}}</p>{{end}}
+<form method="post" action="/categories">
+  <label>New category <input name="name" required></label>
+  <button type="submit">Add</button>
+</form>
+{{if .Categories}}
+<table>
+  <thead><tr><th>Name</th><th>Transactions</th><th></th></tr></thead>
+  <tbody>
+  {{range .Categories}}
+    <tr>
+      <td>
+        <form method="post" action="/categories/{{.ID}}" class="inline">
+          <input name="name" value="{{.Name}}" required aria-label="Name">
+          <button type="submit">Rename</button>
+        </form>
+      </td>
+      <td>{{.Count}}</td>
+      <td>
+        <form method="post" action="/categories/{{.ID}}/delete" class="inline"
+              onsubmit="return confirm('Delete {{.Name}}? Its {{.Count}} transactions become uncategorized.')">
+          <button type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>No categories yet. Add one above, then pick it on the Transactions page.</p>
+{{end}}
+{{template "foot"}}

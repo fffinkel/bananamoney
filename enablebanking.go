@@ -286,7 +286,7 @@ func (t ebTransaction) toTransaction(a ebAccount, seen map[string]int) (transact
 		id = fmt.Sprintf("%s-%d", id, seen[id])
 	}
 	return transaction{
-		Source: ebSource, SourceID: a.Hash + "/" + id, Account: ebAccounts + " " + a.Name,
+		Source: ebSource, SourceID: a.Hash + "/" + id, Account: ebAccounts + " " + a.Name, AccountKey: ebSource + ":" + a.Hash,
 		Date: day, AmountMinor: minor, Currency: t.Amount.Currency, Description: desc, Payee: payee,
 	}, nil
 }

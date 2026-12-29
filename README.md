@@ -11,7 +11,15 @@ which works only at home or over Tailscale.
   4 requests a day. Press "Connect Santander" once to give consent at the bank. It lasts
   179 days, and the page warns you two weeks before it ends.
 
-Planned: categorizing, learning from past categories,
+Pages:
+
+- **Transactions**: everything imported, newest first. Pick a category on each one; it
+  saves straight away. "Uncategorized" shows only the ones left to do.
+- **Categories**: add, rename and delete categories. Deleting one leaves its transactions
+  uncategorized.
+- **Settings**: your own names for accounts, shown instead of the bank's.
+
+Planned: learning from past categories,
 Amazon and Glovo receipts from email, and weekly and monthly summaries.
 
 ## Run it locally

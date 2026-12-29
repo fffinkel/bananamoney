@@ -43,6 +43,13 @@ func (a *app) routes() http.Handler {
 	mux.Handle("POST /import", a.requireLogin(a.importNow))
 	mux.Handle("POST /enablebanking/connect", a.requireLogin(a.ebConnect))
 	mux.Handle("GET /enablebanking/callback", a.requireLogin(a.ebCallback))
+	mux.Handle("POST /transactions/{id}/category", a.requireLogin(a.setCategory))
+	mux.Handle("GET /settings", a.requireLogin(a.settingsPage))
+	mux.Handle("POST /settings/aliases", a.requireLogin(a.saveAliases))
+	mux.Handle("GET /categories", a.requireLogin(a.categoriesPage))
+	mux.Handle("POST /categories", a.requireLogin(a.addCategory))
+	mux.Handle("POST /categories/{id}", a.requireLogin(a.renameCategory))
+	mux.Handle("POST /categories/{id}/delete", a.requireLogin(a.deleteCategory))
 	return mux
 }
 
@@ -87,7 +94,8 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
-	list, err := a.db.recentTransactions(500)
+	uncategorized := r.URL.Query().Get("show") == "uncategorized"
+	list, err := a.db.listTransactions(500, uncategorized)
 	if err != nil {
 		slog.Error("list transactions", "err", err)
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
@@ -116,8 +124,15 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		}
 		views = append(views, v)
 	}
+	cats, err := a.db.categories()
+	if err != nil {
+		slog.Error("list categories", "err", err)
+		http.Error(w, "could not load categories", http.StatusInternalServerError)
+		return
+	}
 	render(w, "transactions.html", map[string]any{
-		"Transactions": list, "Sources": views, "Message": r.URL.Query().Get("message"),
+		"Page": "transactions", "Transactions": list, "Sources": views, "Categories": cats,
+		"Uncategorized": uncategorized, "Message": r.URL.Query().Get("message"),
 	})
 }
 
@@ -192,7 +207,12 @@ func (a *app) ebCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func redirectWithMessage(w http.ResponseWriter, r *http.Request, msg string) {
-	http.Redirect(w, r, "/?"+url.Values{"message": {msg}}.Encode(), http.StatusSeeOther)
+	redirectTo(w, r, "/", msg)
+}
+
+// redirectTo sends the browser to path, which shows msg at the top.
+func redirectTo(w http.ResponseWriter, r *http.Request, path, msg string) {
+	http.Redirect(w, r, path+"?"+url.Values{"message": {msg}}.Encode(), http.StatusSeeOther)
 }
 
 func isHTTPS(r *http.Request) bool {
