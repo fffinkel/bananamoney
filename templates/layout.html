@@ -62,8 +62,45 @@
 {{end}}
 {{end}}
 
+{{define "txdate"}}
+<form method="post" action="/transactions/{{.ID}}/date" class="txdate d-inline">
+  <button type="button" class="btn btn-link btn-sm p-0 text-reset text-decoration-none date-show" title="Change the date">
+    {{.Date.Format "2 Jan"}}<span class="d-none d-lg-inline"> {{.Date.Format "2006"}}</span>{{if not .BankDate.IsZero}}<span class="text-warning" title="Changed: the bank says {{.BankDate.Format "2 Jan 2006"}}"> ✎</span>{{end}}
+  </button>
+  <input type="date" name="date" value="{{.Date.Format "2006-01-02"}}" class="form-control form-control-sm d-none" aria-label="Date">
+  {{if not .BankDate.IsZero}}<button type="button" class="btn btn-link btn-sm p-0 d-block small text-decoration-none bank-date" data-date="{{.BankDate.Format "2006-01-02"}}"
+    title="Go back to the bank's date">Bank: {{.BankDate.Format "2 Jan"}} ↺</button>{{end}}
+</form>
+{{end}}
+
 {{define "foot"}}
 <script src="/static/bootstrap-5.3.9/bootstrap.bundle.min.js"></script>
+<script>
+// A transaction's date opens a date picker when clicked. Picking a date saves it.
+document.querySelectorAll("form.txdate").forEach(form => {
+  const show = form.querySelector(".date-show"), input = form.querySelector("input[type=date]");
+  const close = () => { input.classList.add("d-none"); show.classList.remove("d-none"); };
+  const save = async date => {
+    input.value = date;
+    const resp = await fetch(form.action, {
+      method: "POST", body: new URLSearchParams(new FormData(form)),
+      headers: {"X-Requested-With": "fetch"},
+    }).catch(() => null);
+    if (resp && resp.ok) location.reload(); // the order of the list may change
+    else input.classList.add("is-invalid");
+  };
+  show.addEventListener("click", () => {
+    show.classList.add("d-none");
+    input.classList.remove("d-none");
+    input.focus();
+    try { input.showPicker(); } catch (e) {}
+  });
+  input.addEventListener("change", () => { if (input.value) save(input.value); });
+  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close(); }, 300));
+  input.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  form.querySelector(".bank-date")?.addEventListener("click", e => save(e.target.dataset.date));
+});
+</script>
 </body>
 </html>
 {{end}}

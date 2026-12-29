@@ -114,3 +114,53 @@ func TestExplore(t *testing.T) {
 		}
 	}
 }
+
+func TestChangeDate(t *testing.T) {
+	a := testApp(t)
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
+	tx := transaction{Source: "simplefin", SourceID: "A/1", AccountKey: "simplefin:A", Account: "Card",
+		Date: day(3), AmountMinor: -100, Currency: "USD", Description: "x"}
+	a.db.addTransaction(tx)
+	list, _ := a.db.listTransactions(1, false)
+	id := list[0].ID
+	h := a.routes()
+	session := &http.Cookie{Name: cookieName, Value: a.auth.newSession()}
+	post := func(date string) int {
+		req := httptest.NewRequest("POST", fmt.Sprintf("/transactions/%d/date", id), strings.NewReader("date="+date))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Requested-With", "fetch")
+		req.AddCookie(session)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	current := func() transaction {
+		list, _ := a.db.listTransactions(1, false)
+		return list[0]
+	}
+	if code := post("2026-12-20"); code != 204 {
+		t.Fatalf("save: %d", code)
+	}
+	if got := current(); !got.Date.Equal(day(20)) || !got.BankDate.Equal(day(3)) {
+		t.Fatalf("after change: %v, bank %v", got.Date, got.BankDate)
+	}
+	post("2026-12-21") // a second change keeps the bank's date, not the first change
+	if got := current(); !got.Date.Equal(day(21)) || !got.BankDate.Equal(day(3)) {
+		t.Fatalf("after second change: %v, bank %v", got.Date, got.BankDate)
+	}
+	// A later import of the same transaction must not undo the change.
+	if isNew, _ := a.db.addTransaction(tx); isNew || !current().Date.Equal(day(21)) {
+		t.Fatal("import changed the date back")
+	}
+	// The new date counts for filtering.
+	if _, totals, _ := a.db.explore(filter{From: day(21), To: day(21)}, 10); len(totals) != 1 {
+		t.Fatal("explore does not use the changed date")
+	}
+	post("2026-12-03") // back to the bank's date: no longer marked as changed
+	if got := current(); !got.Date.Equal(day(3)) || !got.BankDate.IsZero() {
+		t.Fatalf("after going back: %v, bank %v", got.Date, got.BankDate)
+	}
+	if code := post("31/12/2026"); code != 400 {
+		t.Fatalf("bad date: %d", code)
+	}
+}

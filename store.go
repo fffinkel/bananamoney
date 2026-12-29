@@ -53,6 +53,8 @@ var migrations = []string{
 	`ALTER TABLE categories ADD COLUMN description TEXT NOT NULL DEFAULT ''`, // what goes in it, in your words
 	// Costs that come every month whatever you do, like rent: summaries show them apart.
 	`ALTER TABLE categories ADD COLUMN fixed_cost INTEGER NOT NULL DEFAULT 0`,
+	// The bank's date, kept when you change a transaction's date. NULL if unchanged.
+	`ALTER TABLE transactions ADD COLUMN bank_date TEXT`,
 }
 
 type store struct{ *sql.DB }
@@ -67,6 +69,7 @@ type transaction struct {
 	Payee                     string
 	CategoryID                int64 // zero when uncategorized
 	CategoryName              string
+	BankDate                  time.Time // the bank's date if you changed Date, else zero
 }
 
 func openStore(path string) (*store, error) {
@@ -194,7 +197,7 @@ func (s *store) listTransactions(limit int, uncategorizedOnly bool) ([]transacti
 func (s *store) queryTransactions(where string, limit int, args ...any) ([]transaction, error) {
 	rows, err := s.Query(`SELECT t.id, t.source, t.source_id, coalesce(nullif(a.alias, ''), a.name, t.account),
 			t.account_key, t.date, t.amount_minor, t.currency, t.description, t.payee,
-			coalesce(t.category_id, 0), coalesce(c.name, '')
+			coalesce(t.category_id, 0), coalesce(c.name, ''), coalesce(t.bank_date, '')
 		FROM transactions t
 		LEFT JOIN accounts a ON a.key = t.account_key
 		LEFT JOIN categories c ON c.id = t.category_id
@@ -207,13 +210,18 @@ func (s *store) queryTransactions(where string, limit int, args ...any) ([]trans
 	var list []transaction
 	for rows.Next() {
 		var t transaction
-		var date string
+		var date, bankDate string
 		if err := rows.Scan(&t.ID, &t.Source, &t.SourceID, &t.Account, &t.AccountKey, &date, &t.AmountMinor,
-			&t.Currency, &t.Description, &t.Payee, &t.CategoryID, &t.CategoryName); err != nil {
+			&t.Currency, &t.Description, &t.Payee, &t.CategoryID, &t.CategoryName, &bankDate); err != nil {
 			return nil, err
 		}
 		if t.Date, err = time.Parse(time.DateOnly, date); err != nil {
 			return nil, err
+		}
+		if bankDate != "" {
+			if t.BankDate, err = time.Parse(time.DateOnly, bankDate); err != nil {
+				return nil, err
+			}
 		}
 		list = append(list, t)
 	}
@@ -307,6 +315,24 @@ func (s *store) deleteCategory(id int64) error {
 }
 
 // setCategory puts a transaction in a category. Zero means uncategorized.
+// setDate changes a transaction's date, keeping the bank's. Setting it back to the
+// bank's date forgets that it was changed. Imports never change saved transactions,
+// so the new date stays.
+func (s *store) setDate(transactionID int64, date time.Time) error {
+	d := date.Format(time.DateOnly)
+	// In SQLite, every expression in SET sees the row as it was before the update.
+	res, err := s.Exec(`UPDATE transactions SET date = ?,
+			bank_date = CASE WHEN coalesce(bank_date, date) = ? THEN NULL ELSE coalesce(bank_date, date) END
+		WHERE id = ?`, d, d, transactionID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("no transaction %d", transactionID)
+	}
+	return nil
+}
+
 func (s *store) setCategory(transactionID, categoryID int64) error {
 	var cat any
 	if categoryID != 0 {

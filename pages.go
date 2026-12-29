@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // setCategory puts one transaction in a category. The page calls it with fetch, so
@@ -26,6 +27,12 @@ func (a *app) setCategory(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not save the category", http.StatusInternalServerError)
 		return
 	}
+	saved(w, r)
+}
+
+// saved answers a change saved from a page: nothing for the page's own script, or the
+// page in "back" otherwise.
+func saved(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-Requested-With") == "fetch" {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -36,6 +43,25 @@ func (a *app) setCategory(w http.ResponseWriter, r *http.Request) {
 		back = "/"
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+func (a *app) setDate(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad transaction", http.StatusBadRequest)
+		return
+	}
+	date, err := time.Parse(time.DateOnly, r.FormValue("date"))
+	if err != nil {
+		http.Error(w, "the date must look like 2026-12-31", http.StatusBadRequest)
+		return
+	}
+	if err := a.db.setDate(id, date); err != nil {
+		slog.Error("set date", "transaction", id, "err", err)
+		http.Error(w, "could not save the date", http.StatusInternalServerError)
+		return
+	}
+	saved(w, r)
 }
 
 func (a *app) settingsPage(w http.ResponseWriter, r *http.Request) {

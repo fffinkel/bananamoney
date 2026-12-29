@@ -19,6 +19,8 @@ Pages:
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
   and Z undoes.
+- **Dates**: click a transaction's date to change it. The bank's date is kept, and one
+  click puts it back. Imports never change a saved transaction, so the new date stays.
 - **Explore**: filter transactions by categories (any of the ticked ones, or any whose
   name contains some text), dates, and money in or out, with the totals of what matches.
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,

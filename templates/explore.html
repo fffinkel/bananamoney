@@ -86,7 +86,7 @@
   <tbody>
   {{range .Transactions}}
     <tr>
-      <td class="text-nowrap text-body-secondary small">{{.Date.Format "2 Jan"}}<span class="d-none d-lg-inline"> {{.Date.Format "2006"}}</span></td>
+      <td class="text-nowrap text-body-secondary small">{{template "txdate" .}}</td>
       <td class="description text-truncate" title="{{.Description}}">
         {{if .Payee}}{{.Payee}}{{else}}{{.Description}}{{end}}
         <div class="d-md-none small text-body-secondary text-truncate">{{.Account}}</div>

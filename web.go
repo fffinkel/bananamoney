@@ -60,6 +60,7 @@ func (a *app) routes() http.Handler {
 	mux.Handle("POST /enablebanking/connect", a.requireLogin(a.ebConnect))
 	mux.Handle("GET /enablebanking/callback", a.requireLogin(a.ebCallback))
 	mux.Handle("POST /transactions/{id}/category", a.requireLogin(a.setCategory))
+	mux.Handle("POST /transactions/{id}/date", a.requireLogin(a.setDate))
 	mux.Handle("GET /settings", a.requireLogin(a.settingsPage))
 	mux.Handle("POST /settings/skip", a.requireLogin(a.addSkipRule))
 	mux.Handle("POST /settings/skip/{id}/delete", a.requireLogin(a.deleteSkipRule))
