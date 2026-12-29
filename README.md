@@ -58,3 +58,10 @@ in homelab and push. Argo CD rolls it out within a few minutes.
 
 The data is one SQLite file on one Pi's disk. Never commit data or secrets: this repo
 is public.
+
+## Backups
+
+`bananamoney snapshot FILE` writes a consistent copy of the database to `FILE` and
+checks it, while the app keeps running. It never changes the database. Homelab runs it
+each night and uploads the copy, encrypted, with [restic](https://restic.net); see
+`k8s/bananamoney/backup.yaml` there for the schedule and how to restore.

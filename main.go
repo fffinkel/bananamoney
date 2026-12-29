@@ -14,6 +14,16 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
 
+	// "bananamoney snapshot FILE" copies the database to FILE for a backup, and exits.
+	if len(os.Args) == 3 && os.Args[1] == "snapshot" {
+		if err := snapshot(env("BANANAMONEY_DB", "bananamoney.db"), os.Args[2]); err != nil {
+			log.Error("snapshot", "err", err)
+			os.Exit(1)
+		}
+		log.Info("snapshot written", "file", os.Args[2])
+		return
+	}
+
 	password := os.Getenv("BANANAMONEY_PASSWORD")
 	if password == "" {
 		log.Error("BANANAMONEY_PASSWORD is not set")
