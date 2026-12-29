@@ -13,7 +13,7 @@ which works only at home or over Tailscale.
 
 Pages:
 
-- **Transactions**: everything imported, newest first. Pick a category on each one; it
+- **Transactions**: everything imported, newest first, 100 to a page. Pick a category on each one; it
   saves straight away. "Uncategorized" shows only the ones left to do, each with a
   suggested category: the one you most often gave the same merchant before.
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept

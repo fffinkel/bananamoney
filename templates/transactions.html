@@ -70,7 +70,7 @@
     <th class="text-end">Amount</th><th>Category</th>
   </tr></thead>
   <tbody>
-  {{$cats := .Categories}}{{$sug := .Suggested}}{{$skip := .Skipped}}{{$back := "/"}}{{if .Uncategorized}}{{$back = "/?show=uncategorized"}}{{end}}
+  {{$cats := .Categories}}{{$sug := .Suggested}}{{$skip := .Skipped}}{{$back := .Back}}
   {{range .Transactions}}
     <tr>
       <td class="text-nowrap text-body-secondary small">{{template "txdate" .}}</td>
@@ -127,10 +127,19 @@ document.querySelectorAll("form.category select").forEach(sel => {
   });
 });
 </script>
+{{else if .HasNewer}}
+<p class="text-body-secondary">No older transactions.</p>
 {{else if .Uncategorized}}
 <div class="alert alert-success">Everything has a category.</div>
 {{else}}
 <p class="text-body-secondary">No transactions yet.</p>
+{{end}}
+{{if or .HasNewer .HasOlder}}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Pages">
+  {{if .HasNewer}}<a class="btn btn-outline-secondary btn-sm" href="{{.Newer}}">← Newer</a>{{else}}<span></span>{{end}}
+  <span class="small text-body-secondary">Page {{.PageNumber}}</span>
+  {{if .HasOlder}}<a class="btn btn-outline-secondary btn-sm" href="{{.Older}}">Older →</a>{{else}}<span></span>{{end}}
+</nav>
 {{end}}
 <div class="py-4"></div>
 </main>

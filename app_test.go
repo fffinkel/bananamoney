@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,46 @@ func TestIcons(t *testing.T) {
 		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		if rec.Code != want {
 			t.Errorf("%s: %d, want %d", path, rec.Code, want)
+		}
+	}
+}
+
+func TestTransactionsPages(t *testing.T) {
+	a := testApp(t)
+	// 250 transactions: n is newer as it grows, so page 1 starts at 250.
+	for n := 1; n <= 250; n++ {
+		tx := transaction{Source: "simplefin", SourceID: "acct/" + strconv.Itoa(n), Account: "Checking", AccountKey: "simplefin:acct",
+			Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, n), AmountMinor: -int64(n), Currency: "USD",
+			Description: "tx" + strconv.Itoa(n) + "."}
+		if _, err := a.db.addTransaction(tx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := a.routes()
+	session := &http.Cookie{Name: cookieName, Value: a.auth.newSession()}
+	for _, c := range []struct {
+		path, first, last string
+		rows              int
+		newer, older      bool
+	}{
+		{"/", "tx250.", "tx151.", 100, false, true},
+		{"/?page=2", "tx150.", "tx51.", 100, true, true},
+		{"/?page=3", "tx50.", "tx1.", 50, true, false},
+		{"/?page=junk", "tx250.", "tx151.", 100, false, true},
+	} {
+		req := httptest.NewRequest("GET", c.path, nil)
+		req.AddCookie(session)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != 200 || !strings.Contains(body, c.first) || !strings.Contains(body, c.last) {
+			t.Fatalf("%s: got %d, want %s to %s", c.path, rec.Code, c.first, c.last)
+		}
+		if got := strings.Count(body, `class="category"`); got != c.rows {
+			t.Errorf("%s: %d rows, want %d", c.path, got, c.rows)
+		}
+		if strings.Contains(body, "Newer</a>") != c.newer || strings.Contains(body, "Older →") != c.older {
+			t.Errorf("%s: newer=%v older=%v, want %v %v", c.path, strings.Contains(body, "Newer</a>"), strings.Contains(body, "Older →"), c.newer, c.older)
 		}
 	}
 }

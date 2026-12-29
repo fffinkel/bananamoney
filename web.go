@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -115,13 +116,39 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
+// transactionsPageSize is how many transactions each page of the Transactions page lists.
+const transactionsPageSize = 100
+
 func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 	uncategorized := r.URL.Query().Get("show") == "uncategorized"
-	list, err := a.db.listTransactions(500, uncategorized)
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	// One more than a page, to know whether there are older ones.
+	list, err := a.db.listTransactionsFrom((page-1)*transactionsPageSize, transactionsPageSize+1, uncategorized)
 	if err != nil {
 		slog.Error("list transactions", "err", err)
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
 		return
+	}
+	hasOlder := len(list) > transactionsPageSize
+	if hasOlder {
+		list = list[:transactionsPageSize]
+	}
+	// pageURL is the address of another page of this list.
+	pageURL := func(p int) string {
+		q := url.Values{}
+		if uncategorized {
+			q.Set("show", "uncategorized")
+		}
+		if p > 1 {
+			q.Set("page", strconv.Itoa(p))
+		}
+		if len(q) == 0 {
+			return "/"
+		}
+		return "/?" + q.Encode()
 	}
 	type sourceView struct {
 		Label, Name     string
@@ -159,6 +186,9 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 	render(w, "transactions.html", a.pageData(r, "transactions", map[string]any{
 		"Transactions": list, "Sources": views, "Categories": cats, "Uncategorized": uncategorized,
 		"Suggested": suggested, "Skipped": skipped,
+		// Not "Page": pageData uses that for which page of the app this is.
+		"PageNumber": page, "Back": pageURL(page), "Newer": pageURL(page - 1), "Older": pageURL(page + 1),
+		"HasNewer": page > 1, "HasOlder": hasOlder,
 	}))
 }
 

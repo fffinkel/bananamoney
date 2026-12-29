@@ -189,12 +189,17 @@ func (s *store) addTransaction(t transaction) (bool, error) {
 // listTransactions returns the newest transactions first. Account is the alias when
 // there is one.
 func (s *store) listTransactions(limit int, uncategorizedOnly bool) ([]transaction, error) {
-	return s.queryTransactions("WHERE NOT ? OR t.category_id IS NULL", limit, uncategorizedOnly)
+	return s.listTransactionsFrom(0, limit, uncategorizedOnly)
+}
+
+// listTransactionsFrom is listTransactions after skipping the newest offset.
+func (s *store) listTransactionsFrom(offset, limit int, uncategorizedOnly bool) ([]transaction, error) {
+	return s.queryTransactions("WHERE NOT ? OR t.category_id IS NULL", offset, limit, uncategorizedOnly)
 }
 
 // queryTransactions returns the newest transactions matching where, over transactions t
-// and categories c, at most limit (-1 for all).
-func (s *store) queryTransactions(where string, limit int, args ...any) ([]transaction, error) {
+// and categories c, after skipping offset, at most limit (-1 for all).
+func (s *store) queryTransactions(where string, offset, limit int, args ...any) ([]transaction, error) {
 	rows, err := s.Query(`SELECT t.id, t.source, t.source_id, coalesce(nullif(a.alias, ''), a.name, t.account),
 			t.account_key, t.date, t.amount_minor, t.currency, t.description, t.payee,
 			coalesce(t.category_id, 0), coalesce(c.name, ''), coalesce(t.bank_date, '')
@@ -202,7 +207,7 @@ func (s *store) queryTransactions(where string, limit int, args ...any) ([]trans
 		LEFT JOIN accounts a ON a.key = t.account_key
 		LEFT JOIN categories c ON c.id = t.category_id
 		`+where+`
-		ORDER BY t.date DESC, t.id DESC LIMIT ?`, append(args, limit)...)
+		ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, err
 	}

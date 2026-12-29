@@ -94,7 +94,7 @@ func (s *store) explore(f filter, limit int) ([]transaction, []total, error) {
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	list, err := s.queryTransactions("WHERE "+where, limit, args...)
+	list, err := s.queryTransactions("WHERE "+where, 0, limit, args...)
 	return list, totals, err
 }
 
