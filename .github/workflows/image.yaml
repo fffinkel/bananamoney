@@ -1,0 +1,31 @@
+name: image
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    # Same CPU as the Pis, so the image builds natively.
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test ./...
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          platforms: linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          # Deploy by setting this tag in homelab's k8s/bananamoney.yaml.
+          tags: ghcr.io/fffinkel/bananamoney:${{ github.sha }}
