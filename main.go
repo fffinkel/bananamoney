@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -32,6 +33,21 @@ func main() {
 	}
 
 	app := &app{db: db, auth: newAuth(password, key)}
+	if u := os.Getenv("BANANAMONEY_SIMPLEFIN_URL"); u != "" {
+		sf, err := newSimplefin(u)
+		if err != nil {
+			log.Error("SimpleFIN", "err", err)
+			os.Exit(1)
+		}
+		if app.importer, err = newImporter(db, sf); err != nil {
+			log.Error("load import times", "err", err)
+			os.Exit(1)
+		}
+		go app.importer.loop(context.Background())
+	} else {
+		log.Warn("BANANAMONEY_SIMPLEFIN_URL is not set, so nothing is imported")
+	}
+
 	addr := env("BANANAMONEY_ADDR", ":8080")
 	srv := &http.Server{
 		Addr:              addr,

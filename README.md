@@ -4,7 +4,10 @@ Imports our bank transactions and shows them in one place. It runs on the
 [homelab](https://github.com/fffinkel/homelab) cluster at https://bananamoney.mfinkel.net,
 which works only at home or over Tailscale.
 
-Planned: Capital One through [Teller](https://teller.io), Santander Portugal through
+Capital One comes in through [SimpleFIN Bridge](https://bridge.simplefin.org), every 6
+hours or when you press "Import now". SimpleFIN allows about 24 requests a day.
+
+Planned: Santander Portugal through
 [Enable Banking](https://enablebanking.com), categorizing, learning from past categories,
 Amazon and Glovo receipts from email, and weekly and monthly summaries.
 
@@ -21,6 +24,7 @@ Then open http://localhost:8080.
 | `BANANAMONEY_PASSWORD` | (required) | Password for the login page |
 | `BANANAMONEY_DB` | `bananamoney.db` (`/data/bananamoney.db` in the image) | SQLite file |
 | `BANANAMONEY_ADDR` | `:8080` | Address to listen on |
+| `BANANAMONEY_SIMPLEFIN_URL` | (none: no imports) | SimpleFIN access URL, for Capital One |
 
 ## Deploy
 

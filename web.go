@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"html/template"
@@ -17,8 +18,9 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 }).ParseFS(templateFiles, "templates/*.html"))
 
 type app struct {
-	db   *store
-	auth *auth
+	db       *store
+	auth     *auth
+	importer *importer // nil when no bank is set up
 }
 
 func (a *app) routes() http.Handler {
@@ -28,6 +30,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("POST /logout", a.logout)
 	mux.Handle("GET /{$}", a.requireLogin(a.transactions))
+	mux.Handle("POST /import", a.requireLogin(a.importNow))
 	return mux
 }
 
@@ -48,7 +51,7 @@ func (a *app) loginPage(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if !a.auth.checkPassword(r.FormValue("password")) {
-		slog.Warn("failed login", "remote", r.RemoteAddr)
+		slog.Warn("failed login", "remote", r.RemoteAddr, "forwarded_for", r.Header.Get("X-Forwarded-For"))
 		time.Sleep(time.Second) // slows down guessing
 		w.WriteHeader(http.StatusUnauthorized)
 		render(w, "login.html", map[string]any{"Failed": true})
@@ -78,7 +81,20 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
 		return
 	}
-	render(w, "transactions.html", map[string]any{"Transactions": list})
+	data := map[string]any{"Transactions": list, "Importer": a.importer != nil}
+	if a.importer != nil {
+		status, running := a.importer.currentStatus()
+		data["Status"], data["Running"] = status, running
+	}
+	render(w, "transactions.html", data)
+}
+
+func (a *app) importNow(w http.ResponseWriter, r *http.Request) {
+	if a.importer != nil {
+		// Not the request's context: the import should finish even if the page is closed.
+		a.importer.tryRun(context.Background())
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func render(w http.ResponseWriter, name string, data any) {

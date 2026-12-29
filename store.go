@@ -25,6 +25,7 @@ var migrations = []string{
 		UNIQUE (source, source_id)
 	)`,
 	`CREATE INDEX transactions_date ON transactions (date)`,
+	`ALTER TABLE transactions ADD COLUMN payee TEXT NOT NULL DEFAULT ''`, // the bank's cleaned-up name, if any
 }
 
 type store struct{ *sql.DB }
@@ -34,6 +35,7 @@ type transaction struct {
 	Date                      time.Time
 	AmountMinor               int64
 	Currency, Description     string
+	Payee                     string
 }
 
 func openStore(path string) (*store, error) {
@@ -88,11 +90,30 @@ func (s *store) sessionKey() ([]byte, error) {
 	return key, err
 }
 
+// timeSetting reads a time saved by setTime. It is zero if none was saved.
+func (s *store) timeSetting(name string) (time.Time, error) {
+	var v string
+	err := s.QueryRow(`SELECT value FROM settings WHERE name = ?`, name).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, v)
+}
+
+func (s *store) setTime(name string, t time.Time) error {
+	_, err := s.Exec(`INSERT INTO settings (name, value) VALUES (?, ?)
+		ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, t.UTC().Format(time.RFC3339))
+	return err
+}
+
 // addTransaction saves t, unless it was imported before. It reports whether it was new.
 func (s *store) addTransaction(t transaction) (bool, error) {
-	res, err := s.Exec(`INSERT INTO transactions (source, source_id, account, date, amount_minor, currency, description)
-		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING`,
-		t.Source, t.SourceID, t.Account, t.Date.Format(time.DateOnly), t.AmountMinor, t.Currency, t.Description)
+	res, err := s.Exec(`INSERT INTO transactions (source, source_id, account, date, amount_minor, currency, description, payee)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING`,
+		t.Source, t.SourceID, t.Account, t.Date.Format(time.DateOnly), t.AmountMinor, t.Currency, t.Description, t.Payee)
 	if err != nil {
 		return false, err
 	}
@@ -101,7 +122,7 @@ func (s *store) addTransaction(t transaction) (bool, error) {
 }
 
 func (s *store) recentTransactions(limit int) ([]transaction, error) {
-	rows, err := s.Query(`SELECT source, source_id, account, date, amount_minor, currency, description
+	rows, err := s.Query(`SELECT source, source_id, account, date, amount_minor, currency, description, payee
 		FROM transactions ORDER BY date DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
@@ -111,7 +132,7 @@ func (s *store) recentTransactions(limit int) ([]transaction, error) {
 	for rows.Next() {
 		var t transaction
 		var date string
-		if err := rows.Scan(&t.Source, &t.SourceID, &t.Account, &date, &t.AmountMinor, &t.Currency, &t.Description); err != nil {
+		if err := rows.Scan(&t.Source, &t.SourceID, &t.Account, &date, &t.AmountMinor, &t.Currency, &t.Description, &t.Payee); err != nil {
 			return nil, err
 		}
 		if t.Date, err = time.Parse(time.DateOnly, date); err != nil {
