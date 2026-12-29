@@ -43,6 +43,7 @@
       <ul class="navbar-nav me-auto">
         <li class="nav-item"><a class="nav-link{{if eq .Page "transactions"}} active{{end}}"{{if eq .Page "transactions"}} aria-current="page"{{end}} href="/">Transactions</a></li>
         <li class="nav-item"><a class="nav-link{{if eq .Page "categorize"}} active{{end}}"{{if eq .Page "categorize"}} aria-current="page"{{end}} href="/categorize">Categorize{{if .UncategorizedCount}} <span class="badge rounded-pill text-bg-primary">{{.UncategorizedCount}}</span>{{end}}</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq .Page "explore"}} active{{end}}"{{if eq .Page "explore"}} aria-current="page"{{end}} href="/explore">Explore</a></li>
         <li class="nav-item"><a class="nav-link{{if eq .Page "categories"}} active{{end}}"{{if eq .Page "categories"}} aria-current="page"{{end}} href="/categories">Categories</a></li>
         <li class="nav-item"><a class="nav-link{{if eq .Page "settings"}} active{{end}}"{{if eq .Page "settings"}} aria-current="page"{{end}} href="/settings">Settings</a></li>
       </ul>

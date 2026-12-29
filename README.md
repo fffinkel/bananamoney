@@ -19,6 +19,8 @@ Pages:
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
   and Z undoes.
+- **Explore**: filter transactions by categories (any of the ticked ones, or any whose
+  name contains some text), dates, and money in or out, with the totals of what matches.
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
   like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants

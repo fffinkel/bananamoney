@@ -186,14 +186,20 @@ func (s *store) addTransaction(t transaction) (bool, error) {
 // listTransactions returns the newest transactions first. Account is the alias when
 // there is one.
 func (s *store) listTransactions(limit int, uncategorizedOnly bool) ([]transaction, error) {
+	return s.queryTransactions("WHERE NOT ? OR t.category_id IS NULL", limit, uncategorizedOnly)
+}
+
+// queryTransactions returns the newest transactions matching where, over transactions t
+// and categories c, at most limit (-1 for all).
+func (s *store) queryTransactions(where string, limit int, args ...any) ([]transaction, error) {
 	rows, err := s.Query(`SELECT t.id, t.source, t.source_id, coalesce(nullif(a.alias, ''), a.name, t.account),
 			t.account_key, t.date, t.amount_minor, t.currency, t.description, t.payee,
 			coalesce(t.category_id, 0), coalesce(c.name, '')
 		FROM transactions t
 		LEFT JOIN accounts a ON a.key = t.account_key
 		LEFT JOIN categories c ON c.id = t.category_id
-		WHERE NOT ? OR t.category_id IS NULL
-		ORDER BY t.date DESC, t.id DESC LIMIT ?`, uncategorizedOnly, limit)
+		`+where+`
+		ORDER BY t.date DESC, t.id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}

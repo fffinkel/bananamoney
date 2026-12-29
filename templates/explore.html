@@ -1,0 +1,116 @@
+{{template "head"}}
+{{template "nav" .}}
+<main class="container">
+<h1 class="h4 mb-3">Explore</h1>
+
+<form method="get" action="/explore" class="card shadow-sm mb-3">
+<div class="card-body">
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="form-label fw-semibold small mb-1">Categories <span class="fw-normal text-body-secondary">(none ticked: all)</span></div>
+      <div class="border rounded p-2 overflow-auto" style="max-height: 11rem">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="category" value="0" id="cat-0"{{if index .Picked 0}} checked{{end}}>
+          <label class="form-check-label fst-italic" for="cat-0">No category</label>
+        </div>
+        {{$picked := .Picked}}
+        {{range .Categories}}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="category" value="{{.ID}}" id="cat-{{.ID}}"{{if index $picked .ID}} checked{{end}}>
+          <label class="form-check-label" for="cat-{{.ID}}"{{if .Description}} title="{{.Description}}"{{end}}>{{.Name}}</label>
+        </div>
+        {{end}}
+      </div>
+      <label class="form-label small mt-2 mb-1" for="name">Or any category whose name contains</label>
+      <input class="form-control form-control-sm" id="name" name="name" value="{{.Filter.NameHas}}" placeholder="e.g. food">
+    </div>
+    <div class="col-lg-4">
+      <div class="form-label fw-semibold small mb-1">Dates</div>
+      <div class="row g-2">
+        <div class="col"><label class="form-label small mb-0" for="from">From</label>
+          <input class="form-control form-control-sm" type="date" id="from" name="from" value="{{if not .Filter.From.IsZero}}{{.Filter.From.Format "2006-01-02"}}{{end}}"></div>
+        <div class="col"><label class="form-label small mb-0" for="to">To</label>
+          <input class="form-control form-control-sm" type="date" id="to" name="to" value="{{if not .Filter.To.IsZero}}{{.Filter.To.Format "2006-01-02"}}{{end}}"></div>
+      </div>
+      <div class="d-flex flex-wrap gap-1 mt-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-from="{{.ThisMonth}}" data-to="">This month</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-from="{{.LastMonth}}" data-to="{{.LastMonthEnd}}">Last month</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-from="{{.ThisYear}}" data-to="">This year</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-from="" data-to="">Any time</button>
+      </div>
+    </div>
+    <div class="col-lg-3">
+      <div class="form-label fw-semibold small mb-1">Money</div>
+      <div class="btn-group btn-group-sm w-100" role="group" aria-label="Money in or out">
+        <input type="radio" class="btn-check" name="direction" value="" id="dir-all"{{if eq .Filter.Direction ""}} checked{{end}}>
+        <label class="btn btn-outline-secondary" for="dir-all">Both</label>
+        <input type="radio" class="btn-check" name="direction" value="out" id="dir-out"{{if eq .Filter.Direction "out"}} checked{{end}}>
+        <label class="btn btn-outline-secondary" for="dir-out">Out</label>
+        <input type="radio" class="btn-check" name="direction" value="in" id="dir-in"{{if eq .Filter.Direction "in"}} checked{{end}}>
+        <label class="btn btn-outline-secondary" for="dir-in">In</label>
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+        <a class="btn btn-link btn-sm" href="/explore">Clear</a>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+
+<div class="row g-3 mb-3">
+{{range .Totals}}
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-baseline">
+        <div class="small text-body-secondary">{{.Currency}} · {{.Count}} transaction{{if ne .Count 1}}s{{end}}</div>
+      </div>
+      <div class="fs-3 fw-semibold{{if gt .Net 0}} text-success{{end}}">{{money .Net .Currency}}</div>
+      <div class="small text-body-secondary">In <span class="text-success">{{money .In .Currency}}</span> · Out {{money .Out .Currency}}</div>
+    </div></div>
+  </div>
+{{else}}
+  <div class="col"><p class="text-body-secondary mb-0">Nothing matches.</p></div>
+{{end}}
+</div>
+
+{{if .Transactions}}
+{{if .Truncated}}<p class="small text-body-secondary">Showing the newest {{len .Transactions}} of {{.Count}}. The totals count all of them.</p>{{end}}
+<div class="card shadow-sm">
+<div class="table-responsive">
+<table class="table table-hover align-middle mb-0 transactions">
+  <thead><tr>
+    <th>Date</th><th>Description</th><th class="d-none d-md-table-cell">Account</th>
+    <th class="text-end">Amount</th><th>Category</th>
+  </tr></thead>
+  <tbody>
+  {{range .Transactions}}
+    <tr>
+      <td class="text-nowrap text-body-secondary small">{{.Date.Format "2 Jan"}}<span class="d-none d-lg-inline"> {{.Date.Format "2006"}}</span></td>
+      <td class="description text-truncate" title="{{.Description}}">
+        {{if .Payee}}{{.Payee}}{{else}}{{.Description}}{{end}}
+        <div class="d-md-none small text-body-secondary text-truncate">{{.Account}}</div>
+      </td>
+      <td class="d-none d-md-table-cell small text-body-secondary">{{.Account}}</td>
+      <td class="amount text-end{{if gt .AmountMinor 0}} text-success{{end}}">{{money .AmountMinor .Currency}}</td>
+      <td class="category-cell small">{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="text-body-secondary fst-italic">none</span>{{end}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+</div>
+{{end}}
+<script>
+// The date shortcuts fill in the date fields and apply the filter.
+document.querySelectorAll("button.date-preset").forEach(btn => {
+  btn.addEventListener("click", () => {
+    btn.form.from.value = btn.dataset.from;
+    btn.form.to.value = btn.dataset.to;
+    btn.form.submit();
+  });
+});
+</script>
+<div class="py-4"></div>
+</main>
+{{template "foot"}}
