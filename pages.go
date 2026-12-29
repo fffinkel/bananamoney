@@ -49,9 +49,7 @@ func (a *app) settingsPage(w http.ResponseWriter, r *http.Request) {
 	for _, s := range a.sources {
 		labels[s.importer.name] = s.Label
 	}
-	render(w, "settings.html", map[string]any{
-		"Page": "settings", "Accounts": accts, "Labels": labels, "Message": r.URL.Query().Get("message"),
-	})
+	render(w, "settings.html", pageData(r, "settings", map[string]any{"Accounts": accts, "Labels": labels}))
 }
 
 // saveAliases saves every alias on the form: fields named "alias:KEY".
@@ -81,9 +79,7 @@ func (a *app) categoriesPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load categories", http.StatusInternalServerError)
 		return
 	}
-	render(w, "categories.html", map[string]any{
-		"Page": "categories", "Categories": cats, "Message": r.URL.Query().Get("message"),
-	})
+	render(w, "categories.html", pageData(r, "categories", map[string]any{"Categories": cats}))
 }
 
 func (a *app) addCategory(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +108,7 @@ func (a *app) categoryChange(w http.ResponseWriter, r *http.Request, err error, 
 	case err == nil:
 		redirectTo(w, r, "/categories", done)
 	case errors.Is(err, errDuplicateCategory), strings.HasPrefix(err.Error(), "a category needs"):
-		redirectTo(w, r, "/categories", "Not saved: "+err.Error()+".")
+		redirectError(w, r, "/categories", "Not saved: "+err.Error()+".")
 	default:
 		slog.Error("change category", "err", err)
 		http.Error(w, "could not save the category", http.StatusInternalServerError)

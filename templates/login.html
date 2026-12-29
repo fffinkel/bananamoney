@@ -1,8 +1,19 @@
 {{template "head"}}
-<h1>BananaMoney</h1>
-<form method="post" action="/login">
-  <label>Password <input type="password" name="password" autofocus required></label>
-  <button type="submit">Log in</button>
-</form>
-{{if .Failed}}<p class="error">Wrong password.</p>{{end}}
+<main class="container">
+  <div class="row justify-content-center mt-5">
+    <div class="col-sm-8 col-md-5 col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-4 text-center">🍌 BananaMoney</h1>
+          {{if .Failed}}<div class="alert alert-danger py-2">Wrong password.</div>{{end}}
+          <form method="post" action="/login">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control mb-3" type="password" id="password" name="password" autofocus required>
+            <button class="btn btn-primary w-100" type="submit">Log in</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
 {{template "foot"}}

@@ -1,35 +1,44 @@
 {{template "head"}}
 {{template "nav" .Page}}
-<h1>Categories</h1>
-{{if .Message}}<p class="message">{{.Message}}</p>{{end}}
-<form method="post" action="/categories">
-  <label>New category <input name="name" required></label>
-  <button type="submit">Add</button>
-</form>
+<main class="container">
+{{template "message" .}}
+<h1 class="h4 mb-3">Categories</h1>
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form method="post" action="/categories" class="row g-2 align-items-center">
+      <div class="col-sm-8 col-md-6">
+        <input class="form-control" name="name" placeholder="New category, e.g. Groceries" aria-label="New category" required>
+      </div>
+      <div class="col-auto"><button class="btn btn-primary" type="submit">Add</button></div>
+    </form>
+  </div>
+</div>
 {{if .Categories}}
-<table>
-  <thead><tr><th>Name</th><th>Transactions</th><th></th></tr></thead>
-  <tbody>
+<div class="card shadow-sm">
+  <ul class="list-group list-group-flush">
   {{range .Categories}}
-    <tr>
-      <td>
-        <form method="post" action="/categories/{{.ID}}" class="inline">
-          <input name="name" value="{{.Name}}" required aria-label="Name">
-          <button type="submit">Rename</button>
-        </form>
-      </td>
-      <td>{{.Count}}</td>
-      <td>
-        <form method="post" action="/categories/{{.ID}}/delete" class="inline"
-              onsubmit="return confirm('Delete {{.Name}}? Its {{.Count}} transactions become uncategorized.')">
-          <button type="submit">Delete</button>
-        </form>
-      </td>
-    </tr>
+    <li class="list-group-item">
+      <div class="row g-2 align-items-center">
+        <div class="col">
+          <form method="post" action="/categories/{{.ID}}" class="input-group input-group-sm">
+            <input class="form-control" name="name" value="{{.Name}}" required aria-label="Name">
+            <button class="btn btn-outline-secondary" type="submit">Rename</button>
+          </form>
+        </div>
+        <div class="col-auto"><span class="badge rounded-pill text-bg-secondary">{{.Count}}</span></div>
+        <div class="col-auto">
+          <form method="post" action="/categories/{{.ID}}/delete"
+                onsubmit="return confirm('Delete {{.Name}}? Its {{.Count}} transactions become uncategorized.')">
+            <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+          </form>
+        </div>
+      </div>
+    </li>
   {{end}}
-  </tbody>
-</table>
+  </ul>
+</div>
 {{else}}
-<p>No categories yet. Add one above, then pick it on the Transactions page.</p>
+<p class="text-body-secondary">No categories yet. Add one above, then pick it on the Transactions page.</p>
 {{end}}
+</main>
 {{template "foot"}}

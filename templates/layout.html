@@ -1,39 +1,65 @@
 {{define "head"}}<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BananaMoney</title>
+<script>
+  // Follow the device's light or dark setting.
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const setTheme = () => document.documentElement.dataset.bsTheme = dark.matches ? "dark" : "light";
+  setTheme(); dark.addEventListener("change", setTheme);
+</script>
+<link rel="stylesheet" href="/static/bootstrap-5.3.9/bootstrap.min.css">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 1rem; }
-  header { display: flex; justify-content: space-between; align-items: center; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #ddd; }
-  td.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .error { color: #b00020; }
-  .source { margin: .5rem 0; }
-  .inline { display: inline; }
-  .message { background: #eef6ee; padding: .5rem; }
-  nav { display: flex; gap: 1rem; align-items: center; padding-bottom: .5rem; border-bottom: 1px solid #ddd; }
-  nav form { margin-left: auto; }
-  nav a[aria-current] { font-weight: bold; text-decoration: none; color: inherit; }
-  select.saved { outline: 2px solid #2e7d32; }
-  select.failed { outline: 2px solid #b00020; }
-  input.alias { width: 16rem; }
+  .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .description { max-width: 22rem; }
+  .category-select { min-width: 10rem; }
+  /* Phones: date, description and amount on one line, the category menu under them. */
+  @media (max-width: 767.98px) {
+    table.transactions thead { display: none; }
+    table.transactions tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: .75rem; align-items: center; padding: .5rem .75rem;
+      border-bottom: var(--bs-border-width) solid var(--bs-border-color); }
+    table.transactions td { border: 0; padding: 0; }
+    table.transactions td.category-cell { grid-column: 1 / -1; padding-top: .4rem; }
+    .description { max-width: none; }
+  }
 </style>
 </head>
-<body>
+<body class="bg-body-tertiary">
 {{end}}
 
 {{define "nav"}}
-<nav>
-  <a href="/"{{if eq . "transactions"}} aria-current="page"{{end}}>Transactions</a>
-  <a href="/categories"{{if eq . "categories"}} aria-current="page"{{end}}>Categories</a>
-  <a href="/settings"{{if eq . "settings"}} aria-current="page"{{end}}>Settings</a>
-  <form method="post" action="/logout" class="inline"><button type="submit">Log out</button></form>
+<nav class="navbar navbar-expand-sm bg-body border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-semibold" href="/">🍌 BananaMoney</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link{{if eq . "transactions"}} active{{end}}"{{if eq . "transactions"}} aria-current="page"{{end}} href="/">Transactions</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq . "categories"}} active{{end}}"{{if eq . "categories"}} aria-current="page"{{end}} href="/categories">Categories</a></li>
+        <li class="nav-item"><a class="nav-link{{if eq . "settings"}} active{{end}}"{{if eq . "settings"}} aria-current="page"{{end}} href="/settings">Settings</a></li>
+      </ul>
+      <form method="post" action="/logout"><button class="btn btn-outline-secondary btn-sm" type="submit">Log out</button></form>
+    </div>
+  </div>
 </nav>
 {{end}}
 
-{{define "foot"}}</body>
+{{define "message"}}
+{{if .Message}}
+<div class="alert {{if .MessageError}}alert-danger{{else}}alert-success{{end}} alert-dismissible fade show" role="alert">
+  {{.Message}}
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{{end}}
+{{end}}
+
+{{define "foot"}}
+<script src="/static/bootstrap-5.3.9/bootstrap.bundle.min.js"></script>
+</body>
 </html>
 {{end}}

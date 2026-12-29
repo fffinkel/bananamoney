@@ -16,6 +16,11 @@ import (
 //go:embed templates
 var templateFiles embed.FS
 
+// Bootstrap (https://getbootstrap.com), served from here so pages need no other site.
+//
+//go:embed static
+var staticFiles embed.FS
+
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"money": money,
 }).ParseFS(templateFiles, "templates/*.html"))
@@ -35,6 +40,12 @@ type source struct {
 
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
+	// Files whose names include their version, so browsers may keep them for good.
+	static := http.FileServerFS(staticFiles)
+	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		static.ServeHTTP(w, r)
+	}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /login", a.loginPage)
 	mux.HandleFunc("POST /login", a.login)
@@ -130,10 +141,9 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load categories", http.StatusInternalServerError)
 		return
 	}
-	render(w, "transactions.html", map[string]any{
-		"Page": "transactions", "Transactions": list, "Sources": views, "Categories": cats,
-		"Uncategorized": uncategorized, "Message": r.URL.Query().Get("message"),
-	})
+	render(w, "transactions.html", pageData(r, "transactions", map[string]any{
+		"Transactions": list, "Sources": views, "Categories": cats, "Uncategorized": uncategorized,
+	}))
 }
 
 func (a *app) source(name string) *source {
@@ -169,7 +179,7 @@ func (a *app) ebConnect(w http.ResponseWriter, r *http.Request) {
 	authURL, err := s.eb.startAuth(r.Context(), state)
 	if err != nil {
 		slog.Error("start bank consent", "err", err)
-		redirectWithMessage(w, r, "Could not start: "+err.Error())
+		redirectError(w, r, "/", "Could not start: "+err.Error())
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: state, Path: "/enablebanking/", MaxAge: 900,
@@ -186,33 +196,42 @@ func (a *app) ebCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := r.Cookie(stateCookie)
 	if err != nil || c.Value == "" || c.Value != r.FormValue("state") {
-		redirectWithMessage(w, r, "That bank link was not started here, or took longer than 15 minutes. Try again.")
+		redirectError(w, r, "/", "That bank link was not started here, or took longer than 15 minutes. Try again.")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: stateCookie, Path: "/enablebanking/", MaxAge: -1})
 	if e := r.FormValue("error"); e != "" {
 		slog.Warn("bank consent refused", "error", e, "description", r.FormValue("error_description"))
-		redirectWithMessage(w, r, "The bank did not give consent: "+r.FormValue("error_description"))
+		redirectError(w, r, "/", "The bank did not give consent: "+r.FormValue("error_description"))
 		return
 	}
 	link, err := s.eb.finishAuth(r.Context(), r.FormValue("code"))
 	if err != nil {
 		slog.Error("finish bank consent", "err", err)
-		redirectWithMessage(w, r, "Could not finish: "+err.Error())
+		redirectError(w, r, "/", "Could not finish: "+err.Error())
 		return
 	}
 	slog.Info("bank connected", "source", ebSource, "accounts", len(link.Accounts), "valid_until", link.ValidUntil)
 	go s.importer.run(context.Background())
-	redirectWithMessage(w, r, fmt.Sprintf("Connected %d account(s). Importing now.", len(link.Accounts)))
-}
-
-func redirectWithMessage(w http.ResponseWriter, r *http.Request, msg string) {
-	redirectTo(w, r, "/", msg)
+	redirectTo(w, r, "/", fmt.Sprintf("Connected %d account(s). Importing now.", len(link.Accounts)))
 }
 
 // redirectTo sends the browser to path, which shows msg at the top.
 func redirectTo(w http.ResponseWriter, r *http.Request, path, msg string) {
 	http.Redirect(w, r, path+"?"+url.Values{"message": {msg}}.Encode(), http.StatusSeeOther)
+}
+
+// redirectError is redirectTo for something that went wrong, shown in red.
+func redirectError(w http.ResponseWriter, r *http.Request, path, msg string) {
+	http.Redirect(w, r, path+"?"+url.Values{"message": {msg}, "kind": {"error"}}.Encode(), http.StatusSeeOther)
+}
+
+// pageData adds what every page needs: which page it is, for the menu, and any message.
+func pageData(r *http.Request, page string, data map[string]any) map[string]any {
+	data["Page"] = page
+	data["Message"] = r.URL.Query().Get("message")
+	data["MessageError"] = r.URL.Query().Get("kind") == "error"
+	return data
 }
 
 func isHTTPS(r *http.Request) bool {

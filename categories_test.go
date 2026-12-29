@@ -124,7 +124,7 @@ func TestAliasesAndCategories(t *testing.T) {
 	if un, _ := a.db.listTransactions(10, true); len(un) != 0 {
 		t.Fatal("categorized transaction listed as uncategorized")
 	}
-	if page := get("/categories"); !strings.Contains(page, `value="Eating out"`) || !strings.Contains(page, "<td>1</td>") {
+	if page := get("/categories"); !strings.Contains(page, `value="Eating out"`) || !strings.Contains(page, `text-bg-secondary">1</span>`) {
 		t.Fatal("categories page is missing the name or count")
 	}
 	if !strings.Contains(get("/"), "selected>Eating out</option>") {

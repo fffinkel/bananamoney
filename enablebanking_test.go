@@ -170,7 +170,7 @@ func TestPageOffersConnect(t *testing.T) {
 	rec := httptest.NewRecorder()
 	a.routes().ServeHTTP(rec, req)
 	body := rec.Body.String()
-	for _, want := range []string{"Capital One</strong>:", "Santander</strong>:", "not connected yet", "Connect Santander"} {
+	for _, want := range []string{"Capital One</h2>", "Santander</h2>", "Not connected", "Connect to start importing", "Connect Santander"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page is missing %q", want)
 		}
