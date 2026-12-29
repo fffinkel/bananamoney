@@ -6,8 +6,11 @@
 <div class="card shadow-sm mb-3">
   <div class="card-body">
     <form method="post" action="/categories" class="row g-2 align-items-center">
-      <div class="col-sm-8 col-md-6">
+      <div class="col-md-4">
         <input class="form-control" name="name" placeholder="New category, e.g. Groceries" aria-label="New category" required>
+      </div>
+      <div class="col-md">
+        <input class="form-control" name="description" placeholder="What goes in it (optional), e.g. supermarkets, not restaurants" aria-label="Description">
       </div>
       <div class="col-auto"><button class="btn btn-primary" type="submit">Add</button></div>
     </form>
@@ -20,9 +23,14 @@
     <li class="list-group-item">
       <div class="row g-2 align-items-center">
         <div class="col">
-          <form method="post" action="/categories/{{.ID}}" class="input-group input-group-sm">
-            <input class="form-control" name="name" value="{{.Name}}" required aria-label="Name">
-            <button class="btn btn-outline-secondary" type="submit">Rename</button>
+          <form method="post" action="/categories/{{.ID}}" class="row g-2">
+            <div class="col-md-4">
+              <input class="form-control form-control-sm fw-semibold" name="name" value="{{.Name}}" required aria-label="Name">
+            </div>
+            <div class="col">
+              <input class="form-control form-control-sm" name="description" value="{{.Description}}" placeholder="What goes in it" aria-label="Description for {{.Name}}">
+            </div>
+            <div class="col-auto"><button class="btn btn-outline-secondary btn-sm" type="submit">Save</button></div>
           </form>
         </div>
         <div class="col-auto"><span class="badge rounded-pill text-bg-secondary">{{.Count}}</span></div>

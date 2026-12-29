@@ -64,7 +64,7 @@ func (a *app) routes() http.Handler {
 	mux.Handle("POST /settings/aliases", a.requireLogin(a.saveAliases))
 	mux.Handle("GET /categories", a.requireLogin(a.categoriesPage))
 	mux.Handle("POST /categories", a.requireLogin(a.addCategory))
-	mux.Handle("POST /categories/{id}", a.requireLogin(a.renameCategory))
+	mux.Handle("POST /categories/{id}", a.requireLogin(a.updateCategory))
 	mux.Handle("POST /categories/{id}/delete", a.requireLogin(a.deleteCategory))
 	return mux
 }

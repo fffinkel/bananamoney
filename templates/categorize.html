@@ -54,7 +54,7 @@
 
     <div class="cat-grid mb-3" id="categories">
       {{range $i, $c := .Categories}}
-      <button type="button" class="btn btn-outline-secondary btn-sm" data-id="{{$c.ID}}">{{if lt $i 9}}<kbd class="me-1">{{add $i 1}}</kbd>{{end}}{{$c.Name}}</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-id="{{$c.ID}}"{{if $c.Description}} title="{{$c.Description}}" data-description="{{$c.Description}}"{{end}}>{{if lt $i 9}}<kbd class="me-1">{{add $i 1}}</kbd>{{end}}{{$c.Name}}</button>
       {{end}}
     </div>
 
@@ -130,7 +130,15 @@
       const why = document.createElement("div");
       why.className = "small text-body-secondary text-center mt-1";
       why.textContent = t.suggestion.Count + " of " + t.suggestion.Total + " earlier ones from here went in " + t.suggestion.CategoryName + ".";
-      box.append(btn, why);
+      box.append(btn);
+      const desc = document.querySelector('#categories button[data-id="' + t.suggestion.CategoryID + '"]')?.dataset.description;
+      if (desc) {
+        const d = document.createElement("div");
+        d.className = "small text-center mt-1";
+        d.textContent = t.suggestion.CategoryName + ": " + desc;
+        box.append(d);
+      }
+      box.append(why);
       $("stamp-accept").textContent = t.suggestion.CategoryName;
     } else {
       const note = document.createElement("div");

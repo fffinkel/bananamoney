@@ -111,7 +111,10 @@ func TestAliasesAndCategories(t *testing.T) {
 		t.Fatalf("categories: %+v", cats)
 	}
 	id := cats[0].ID
-	post(fmt.Sprintf("/categories/%d", id), url.Values{"name": {"Eating out"}})
+	post(fmt.Sprintf("/categories/%d", id), url.Values{"name": {"Eating out"}, "description": {" Restaurants, cafés and delivery "}})
+	if cats, _ := a.db.categories(); cats[0].Description != "Restaurants, cafés and delivery" {
+		t.Fatalf("description not saved: %+v", cats[0])
+	}
 
 	list, _ := a.db.listTransactions(10, false)
 	if rec := post(fmt.Sprintf("/transactions/%d/category", list[0].ID), url.Values{"category": {fmt.Sprint(id)}}, "X-Requested-With", "fetch"); rec.Code != http.StatusNoContent {
@@ -124,10 +127,16 @@ func TestAliasesAndCategories(t *testing.T) {
 	if un, _ := a.db.listTransactions(10, true); len(un) != 0 {
 		t.Fatal("categorized transaction listed as uncategorized")
 	}
+	if page := get("/categorize"); !strings.Contains(page, `title="Restaurants, cafés and delivery"`) {
+		t.Fatal("categorize page does not show the description")
+	}
+	if page := get("/categories"); !strings.Contains(page, `value="Restaurants, cafés and delivery"`) {
+		t.Fatal("categories page does not show the description")
+	}
 	if page := get("/categories"); !strings.Contains(page, `value="Eating out"`) || !strings.Contains(page, `text-bg-secondary">1</span>`) {
 		t.Fatal("categories page is missing the name or count")
 	}
-	if !strings.Contains(get("/"), "selected>Eating out</option>") {
+	if !strings.Contains(get("/"), `selected title="Restaurants, cafés and delivery">Eating out</option>`) {
 		t.Fatal("transactions page does not show the category")
 	}
 

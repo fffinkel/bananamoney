@@ -49,6 +49,8 @@ var migrations = []string{
 	// Merchants whose transactions are always different, like Amazon: they get no
 	// suggestions, and teach none. Matched anywhere in the name, ignoring case.
 	`CREATE TABLE skip_rules (id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE COLLATE NOCASE)`,
+
+	`ALTER TABLE categories ADD COLUMN description TEXT NOT NULL DEFAULT ''`, // what goes in it, in your words
 }
 
 type store struct{ *sql.DB }
@@ -238,13 +240,14 @@ func (s *store) setAlias(key, alias string) error {
 }
 
 type category struct {
-	ID    int64
-	Name  string
-	Count int // transactions in it
+	ID          int64
+	Name        string
+	Description string
+	Count       int // transactions in it
 }
 
 func (s *store) categories() ([]category, error) {
-	rows, err := s.Query(`SELECT c.id, c.name, count(t.id) FROM categories c
+	rows, err := s.Query(`SELECT c.id, c.name, c.description, count(t.id) FROM categories c
 		LEFT JOIN transactions t ON t.category_id = c.id GROUP BY c.id ORDER BY c.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -253,7 +256,7 @@ func (s *store) categories() ([]category, error) {
 	var list []category
 	for rows.Next() {
 		var c category
-		if err := rows.Scan(&c.ID, &c.Name, &c.Count); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.Count); err != nil {
 			return nil, err
 		}
 		list = append(list, c)
@@ -263,24 +266,24 @@ func (s *store) categories() ([]category, error) {
 
 var errDuplicateCategory = errors.New("there is already a category with that name")
 
-func (s *store) addCategory(name string) error {
+func (s *store) addCategory(name, description string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("a category needs a name")
 	}
-	_, err := s.Exec(`INSERT INTO categories (name) VALUES (?)`, name)
+	_, err := s.Exec(`INSERT INTO categories (name, description) VALUES (?, ?)`, name, strings.TrimSpace(description))
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return errDuplicateCategory
 	}
 	return err
 }
 
-func (s *store) renameCategory(id int64, name string) error {
+func (s *store) updateCategory(id int64, name, description string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("a category needs a name")
 	}
-	_, err := s.Exec(`UPDATE categories SET name = ? WHERE id = ?`, name, id)
+	_, err := s.Exec(`UPDATE categories SET name = ?, description = ? WHERE id = ?`, name, strings.TrimSpace(description), id)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return errDuplicateCategory
 	}

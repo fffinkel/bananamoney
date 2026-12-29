@@ -86,7 +86,7 @@
           <select class="form-select form-select-sm category-select" name="category" aria-label="Category">
             <option value="0">—</option>
             {{$current := .CategoryID}}
-            {{range $cats}}<option value="{{.ID}}"{{if eq .ID $current}} selected{{end}}>{{.Name}}</option>{{end}}
+            {{range $cats}}<option value="{{.ID}}"{{if eq .ID $current}} selected{{end}}{{if .Description}} title="{{.Description}}"{{end}}>{{.Name}}</option>{{end}}
           </select>
           <noscript><button class="btn btn-sm btn-secondary mt-1" type="submit">Save</button></noscript>
         </form>
