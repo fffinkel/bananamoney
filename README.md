@@ -19,8 +19,8 @@ Pages:
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
   and Z undoes.
-- **Categories**: add, rename and delete categories. Deleting one leaves its transactions
-  uncategorized.
+- **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
+  like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants
   to get no suggestions for, like Amazon, whose purchases are always different.
 

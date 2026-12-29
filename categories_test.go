@@ -111,9 +111,17 @@ func TestAliasesAndCategories(t *testing.T) {
 		t.Fatalf("categories: %+v", cats)
 	}
 	id := cats[0].ID
-	post(fmt.Sprintf("/categories/%d", id), url.Values{"name": {"Eating out"}, "description": {" Restaurants, cafés and delivery "}})
-	if cats, _ := a.db.categories(); cats[0].Description != "Restaurants, cafés and delivery" {
-		t.Fatalf("description not saved: %+v", cats[0])
+	post(fmt.Sprintf("/categories/%d", id), url.Values{"name": {"Eating out"}, "description": {" Restaurants, cafés and delivery "}, "fixed_cost": {"on"}})
+	if cats, _ := a.db.categories(); cats[0].Description != "Restaurants, cafés and delivery" || !cats[0].FixedCost {
+		t.Fatalf("description or fixed cost not saved: %+v", cats[0])
+	}
+	if !strings.Contains(get("/categories"), fmt.Sprintf(`id="fixed-%d" checked`, id)) {
+		t.Fatal("categories page does not show the fixed cost box ticked")
+	}
+	// An unticked box sends nothing, which must clear it.
+	post(fmt.Sprintf("/categories/%d", id), url.Values{"name": {"Eating out"}, "description": {"Restaurants, cafés and delivery"}})
+	if cats, _ := a.db.categories(); cats[0].FixedCost {
+		t.Fatal("fixed cost not cleared")
 	}
 
 	list, _ := a.db.listTransactions(10, false)

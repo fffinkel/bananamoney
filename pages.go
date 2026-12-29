@@ -89,13 +89,13 @@ func (a *app) categoriesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) addCategory(w http.ResponseWriter, r *http.Request) {
-	a.categoryChange(w, r, a.db.addCategory(r.FormValue("name"), r.FormValue("description")), "Added.")
+	a.categoryChange(w, r, a.db.addCategory(r.FormValue("name"), r.FormValue("description"), r.FormValue("fixed_cost") == "on"), "Added.")
 }
 
 func (a *app) updateCategory(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err == nil {
-		err = a.db.updateCategory(id, r.FormValue("name"), r.FormValue("description"))
+		err = a.db.updateCategory(id, r.FormValue("name"), r.FormValue("description"), r.FormValue("fixed_cost") == "on")
 	}
 	a.categoryChange(w, r, err, "Saved.")
 }
