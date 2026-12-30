@@ -42,7 +42,11 @@ func TestSuggester(t *testing.T) {
 		tx("Uber", 500, 5, "Refunds"),     // money in: never suggested for money out
 		tx("Amazon", -999, 6, "Books"),    // on the skip list: teaches nothing
 	}
-	s := newSuggester(all, []skipRule{{Pattern: "AMAZON"}})
+	s := newSuggester(all, []skipRule{{Pattern: "AMAZON"}}, []suggestRule{
+		{Pattern: "pingo doce", CategoryID: 1, CategoryName: "Groceries"},
+		{Pattern: "amazon prime", CategoryID: 7, CategoryName: "Subscriptions"}, // wins over the skip rule
+		{Pattern: "uber eats", CategoryID: 4, CategoryName: "Eating out"},       // wins over what was learned
+	})
 
 	for _, c := range []struct {
 		tx      transaction
@@ -57,6 +61,9 @@ func TestSuggester(t *testing.T) {
 		{tx("Amazon", -50, 0, ""), "", 0, 0, false},
 		{transaction{Payee: "Amazon Marketplace", AmountMinor: -50}, "", 0, 0, false},
 		{tx("Glovo", -50, 0, ""), "", 0, 0, false},
+		{transaction{Description: "COMPRA 1234 PINGO DOCE ALMADA", AmountMinor: -50}, "Groceries", 0, 0, true},
+		{transaction{Payee: "Amazon Prime", AmountMinor: -50}, "Subscriptions", 0, 0, true},
+		{transaction{Payee: "Uber", Description: "UBER EATS 99", AmountMinor: -50}, "Eating out", 0, 0, true},
 	} {
 		got, ok := s.suggest(c.tx)
 		if ok != c.suggest || got.CategoryName != c.want || got.Count != c.count || got.Total != c.total {
@@ -129,5 +136,25 @@ func TestCategorizeQueueAndSkipRules(t *testing.T) {
 	do("POST", fmt.Sprintf("/settings/skip/%d/delete", rules[0].ID), nil)
 	if rules, _ := a.db.skipRules(); len(rules) != 0 {
 		t.Fatal("rule not removed")
+	}
+
+	// Always suggest: Amazon gets Groceries now, with nothing learned.
+	if rec := do("POST", "/settings/suggest", url.Values{"pattern": {"amazon"}, "category": {"1"}}); rec.Code != http.StatusSeeOther ||
+		strings.Contains(rec.Header().Get("Location"), "kind=error") {
+		t.Fatalf("add suggest rule: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := do("POST", "/settings/suggest", url.Values{"pattern": {"glovo"}, "category": {"99"}}); !strings.Contains(rec.Header().Get("Location"), "kind=error") {
+		t.Fatalf("rule with no category was not refused: %s", rec.Header().Get("Location"))
+	}
+	if items = queue(); items[0].Suggestion == nil || items[0].Suggestion.CategoryName != "Groceries" || items[0].Suggestion.Rule != "amazon" {
+		t.Fatalf("suggest rule not applied: %+v", items[0])
+	}
+	if page := do("GET", "/settings", nil).Body.String(); !strings.Contains(page, "→ Groceries") {
+		t.Error("settings page is missing the suggest rule")
+	}
+	always, _ := a.db.suggestRules()
+	do("POST", fmt.Sprintf("/settings/suggest/%d/delete", always[0].ID), nil)
+	if always, _ := a.db.suggestRules(); len(always) != 0 {
+		t.Fatal("suggest rule not removed")
 	}
 }

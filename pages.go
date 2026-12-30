@@ -81,7 +81,20 @@ func (a *app) settingsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load settings", http.StatusInternalServerError)
 		return
 	}
-	render(w, "settings.html", a.pageData(r, "settings", map[string]any{"Accounts": accts, "Labels": labels, "SkipRules": rules}))
+	always, err := a.db.suggestRules()
+	if err != nil {
+		slog.Error("list suggest rules", "err", err)
+		http.Error(w, "could not load settings", http.StatusInternalServerError)
+		return
+	}
+	cats, err := a.db.categories()
+	if err != nil {
+		slog.Error("list categories", "err", err)
+		http.Error(w, "could not load settings", http.StatusInternalServerError)
+		return
+	}
+	render(w, "settings.html", a.pageData(r, "settings", map[string]any{"Accounts": accts, "Labels": labels,
+		"SkipRules": rules, "SuggestRules": always, "Categories": cats}))
 }
 
 // saveAliases saves every alias on the form: fields named "alias:KEY".

@@ -93,7 +93,7 @@
         {{$s := index $sug .ID}}{{$k := index $skip .ID}}
         {{if $s.CategoryID}}
         <button type="button" class="btn btn-link btn-sm p-0 accept-suggestion" data-category="{{$s.CategoryID}}"
-                title="{{$s.Count}} of {{$s.Total}} earlier ones went here">Suggested: {{$s.CategoryName}} ✓</button>
+                title="{{if $s.Rule}}Always suggested for {{$s.Rule}}{{else}}{{$s.Count}} of {{$s.Total}} earlier ones went here{{end}}">Suggested: {{$s.CategoryName}} ✓</button>
         {{else if $k}}
         <div class="small text-body-secondary">No suggestions for {{$k}}</div>
         {{end}}

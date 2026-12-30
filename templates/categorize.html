@@ -129,7 +129,8 @@
       btn.onclick = accept;
       const why = document.createElement("div");
       why.className = "small text-body-secondary text-center mt-1";
-      why.textContent = t.suggestion.Count + " of " + t.suggestion.Total + " earlier ones from here went in " + t.suggestion.CategoryName + ".";
+      why.textContent = t.suggestion.Rule ? "Always suggested for " + t.suggestion.Rule + "."
+        : t.suggestion.Count + " of " + t.suggestion.Total + " earlier ones from here went in " + t.suggestion.CategoryName + ".";
       box.append(btn);
       const desc = document.querySelector('#categories button[data-id="' + t.suggestion.CategoryID + '"]')?.dataset.description;
       if (desc) {

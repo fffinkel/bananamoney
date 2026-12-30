@@ -10,20 +10,22 @@ import (
 type suggestion struct {
 	CategoryID   int64
 	CategoryName string
-	Count, Total int // Count of the Total earlier transactions from this merchant were in it
+	Count, Total int    // Count of the Total earlier transactions from this merchant were in it
+	Rule         string // the always-suggest rule it came from, if any; then Count and Total are 0
 }
 
 // suggester learns from categorized transactions. Build one per request: it is cheap.
 type suggester struct {
-	rules []skipRule
+	rules  []skipRule
+	always []suggestRule
 	// merchant key -> category ID -> times used, and the order categories were first seen
 	counts map[string]map[int64]int
 	order  map[string][]int64
 	names  map[int64]string
 }
 
-func newSuggester(all []transaction, rules []skipRule) *suggester {
-	s := &suggester{rules: rules, counts: map[string]map[int64]int{}, order: map[string][]int64{}, names: map[int64]string{}}
+func newSuggester(all []transaction, rules []skipRule, always []suggestRule) *suggester {
+	s := &suggester{rules: rules, always: always, counts: map[string]map[int64]int{}, order: map[string][]int64{}, names: map[int64]string{}}
 	// all is newest first, so on a tie the most recently used category wins.
 	for _, t := range all {
 		if t.CategoryID == 0 || s.skipped(t) != "" {
@@ -45,8 +47,15 @@ func newSuggester(all []transaction, rules []skipRule) *suggester {
 	return s
 }
 
-// suggest returns the most used category for t's merchant, if there is one.
+// suggest returns the category of the first always-suggest rule t matches, or else
+// the most used category for t's merchant, if there is one.
 func (s *suggester) suggest(t transaction) (suggestion, bool) {
+	text := matchText(t)
+	for _, r := range s.always {
+		if strings.Contains(text, strings.ToLower(r.Pattern)) {
+			return suggestion{CategoryID: r.CategoryID, CategoryName: r.CategoryName, Rule: r.Pattern}, true
+		}
+	}
 	if s.skipped(t) != "" {
 		return suggestion{}, false
 	}
@@ -68,13 +77,18 @@ func (s *suggester) suggest(t transaction) (suggestion, bool) {
 
 // skipped returns the skip rule t matches, or "".
 func (s *suggester) skipped(t transaction) string {
-	text := strings.ToLower(t.Payee + " " + t.Description)
+	text := matchText(t)
 	for _, r := range s.rules {
 		if strings.Contains(text, strings.ToLower(r.Pattern)) {
 			return r.Pattern
 		}
 	}
 	return ""
+}
+
+// matchText is what rules match against: payee and description, lower case.
+func matchText(t transaction) string {
+	return strings.ToLower(t.Payee + " " + t.Description)
 }
 
 // merchantKey identifies who a transaction was with: the bank's cleaned-up name if

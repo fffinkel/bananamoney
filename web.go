@@ -65,6 +65,8 @@ func (a *app) routes() http.Handler {
 	mux.Handle("GET /settings", a.requireLogin(a.settingsPage))
 	mux.Handle("POST /settings/skip", a.requireLogin(a.addSkipRule))
 	mux.Handle("POST /settings/skip/{id}/delete", a.requireLogin(a.deleteSkipRule))
+	mux.Handle("POST /settings/suggest", a.requireLogin(a.addSuggestRule))
+	mux.Handle("POST /settings/suggest/{id}/delete", a.requireLogin(a.deleteSuggestRule))
 	mux.Handle("GET /explore", a.requireLogin(a.explorePage))
 	mux.Handle("GET /categorize", a.requireLogin(a.categorizePage))
 	mux.Handle("GET /categorize/queue", a.requireLogin(a.categorizeQueue))

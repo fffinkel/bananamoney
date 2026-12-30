@@ -15,7 +15,8 @@ Pages:
 
 - **Transactions**: everything imported, newest first, 100 to a page. Pick a category on each one; it
   saves straight away. "Uncategorized" shows only the ones left to do, each with a
-  suggested category: the one you most often gave the same merchant before.
+  suggested category: the one you most often gave the same merchant before, or the one an
+  "Always suggest" rule in Settings names.
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
   and Z undoes.
@@ -31,7 +32,8 @@ Pages:
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
   like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants
-  to get no suggestions for, like Amazon, whose purchases are always different.
+  to get no suggestions for, like Amazon, whose purchases are always different. Also
+  merchants to always suggest a category for, which you pick; this wins over "no suggestions".
 
 Planned: Amazon and Glovo receipts from email, and weekly and monthly summaries.
 

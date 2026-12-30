@@ -18,16 +18,20 @@ func (a *app) suggestions(list []transaction) (map[int64]suggestion, map[int64]s
 	if err != nil {
 		return nil, nil, err
 	}
-	s := newSuggester(all, rules)
+	always, err := a.db.suggestRules()
+	if err != nil {
+		return nil, nil, err
+	}
+	s := newSuggester(all, rules, always)
 	suggested, skipped := map[int64]suggestion{}, map[int64]string{}
 	for _, t := range list {
 		if t.CategoryID != 0 {
 			continue
 		}
-		if rule := s.skipped(t); rule != "" {
-			skipped[t.ID] = rule
-		} else if sug, ok := s.suggest(t); ok {
+		if sug, ok := s.suggest(t); ok {
 			suggested[t.ID] = sug
+		} else if rule := s.skipped(t); rule != "" {
+			skipped[t.ID] = rule
 		}
 	}
 	return suggested, skipped, nil
@@ -107,6 +111,33 @@ func (a *app) deleteSkipRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		slog.Error("delete skip rule", "err", err)
+		http.Error(w, "could not delete", http.StatusInternalServerError)
+		return
+	}
+	redirectTo(w, r, "/settings", "Removed.")
+}
+
+func (a *app) addSuggestRule(w http.ResponseWriter, r *http.Request) {
+	categoryID, _ := strconv.ParseInt(r.FormValue("category"), 10, 64)
+	if err := a.db.addSuggestRule(r.FormValue("pattern"), categoryID); err != nil {
+		if msg := err.Error(); err == errDuplicateRule || msg == "type part of the merchant's name" || msg == "pick a category" {
+			redirectError(w, r, "/settings", "Not saved: "+msg+".")
+			return
+		}
+		slog.Error("add suggest rule", "err", err)
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	redirectTo(w, r, "/settings", "Added. Those transactions always get that suggestion now.")
+}
+
+func (a *app) deleteSuggestRule(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err == nil {
+		err = a.db.deleteSuggestRule(id)
+	}
+	if err != nil {
+		slog.Error("delete suggest rule", "err", err)
 		http.Error(w, "could not delete", http.StatusInternalServerError)
 		return
 	}

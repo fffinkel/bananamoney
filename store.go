@@ -55,6 +55,13 @@ var migrations = []string{
 	`ALTER TABLE categories ADD COLUMN fixed_cost INTEGER NOT NULL DEFAULT 0`,
 	// The bank's date, kept when you change a transaction's date. NULL if unchanged.
 	`ALTER TABLE transactions ADD COLUMN bank_date TEXT`,
+	// The opposite of skip_rules: transactions matching pattern always get category_id
+	// suggested, before anything learned and even if a skip rule matches too.
+	`CREATE TABLE suggest_rules (
+		id INTEGER PRIMARY KEY,
+		pattern TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE CASCADE
+	)`,
 }
 
 type store struct{ *sql.DB }
@@ -391,6 +398,51 @@ func (s *store) addSkipRule(pattern string) error {
 
 func (s *store) deleteSkipRule(id int64) error {
 	_, err := s.Exec(`DELETE FROM skip_rules WHERE id = ?`, id)
+	return err
+}
+
+type suggestRule struct {
+	ID           int64
+	Pattern      string
+	CategoryID   int64
+	CategoryName string
+}
+
+func (s *store) suggestRules() ([]suggestRule, error) {
+	rows, err := s.Query(`SELECT r.id, r.pattern, r.category_id, c.name FROM suggest_rules r
+		JOIN categories c ON c.id = r.category_id ORDER BY r.pattern COLLATE NOCASE`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []suggestRule
+	for rows.Next() {
+		var r suggestRule
+		if err := rows.Scan(&r.ID, &r.Pattern, &r.CategoryID, &r.CategoryName); err != nil {
+			return nil, err
+		}
+		list = append(list, r)
+	}
+	return list, rows.Err()
+}
+
+func (s *store) addSuggestRule(pattern string, categoryID int64) error {
+	pattern = strings.TrimSpace(pattern)
+	if pattern == "" {
+		return errors.New("type part of the merchant's name")
+	}
+	_, err := s.Exec(`INSERT INTO suggest_rules (pattern, category_id) VALUES (?, ?)`, pattern, categoryID)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+		return errDuplicateRule
+	}
+	if err != nil && strings.Contains(err.Error(), "FOREIGN KEY") {
+		return errors.New("pick a category")
+	}
+	return err
+}
+
+func (s *store) deleteSuggestRule(id int64) error {
+	_, err := s.Exec(`DELETE FROM suggest_rules WHERE id = ?`, id)
 	return err
 }
 
