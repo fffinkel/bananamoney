@@ -62,6 +62,7 @@ func (a *app) routes() http.Handler {
 	mux.Handle("GET /enablebanking/callback", a.requireLogin(a.ebCallback))
 	mux.Handle("POST /transactions/{id}/category", a.requireLogin(a.setCategory))
 	mux.Handle("POST /transactions/{id}/date", a.requireLogin(a.setDate))
+	mux.Handle("POST /transactions/{id}/delete", a.requireLogin(a.deleteTransaction))
 	mux.Handle("GET /settings", a.requireLogin(a.settingsPage))
 	mux.Handle("POST /settings/skip", a.requireLogin(a.addSkipRule))
 	mux.Handle("POST /settings/skip/{id}/delete", a.requireLogin(a.deleteSkipRule))
@@ -122,13 +123,20 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 const transactionsPageSize = 100
 
 func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
-	uncategorized := r.URL.Query().Get("show") == "uncategorized"
+	show := r.URL.Query().Get("show") // "", "uncategorized" or "removed"
+	uncategorized := show == "uncategorized"
+	removedOnly := show == "removed"
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil || page < 1 {
 		page = 1
 	}
 	// One more than a page, to know whether there are older ones.
-	list, err := a.db.listTransactionsFrom((page-1)*transactionsPageSize, transactionsPageSize+1, uncategorized)
+	var list []transaction
+	if removedOnly {
+		list, err = a.db.queryTransactions("WHERE t.removed_upstream IS NOT NULL", (page-1)*transactionsPageSize, transactionsPageSize+1)
+	} else {
+		list, err = a.db.listTransactionsFrom((page-1)*transactionsPageSize, transactionsPageSize+1, uncategorized)
+	}
 	if err != nil {
 		slog.Error("list transactions", "err", err)
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
@@ -141,8 +149,8 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 	// pageURL is the address of another page of this list.
 	pageURL := func(p int) string {
 		q := url.Values{}
-		if uncategorized {
-			q.Set("show", "uncategorized")
+		if uncategorized || removedOnly {
+			q.Set("show", show)
 		}
 		if p > 1 {
 			q.Set("page", strconv.Itoa(p))
@@ -181,12 +189,17 @@ func (a *app) transactions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load categories", http.StatusInternalServerError)
 		return
 	}
+	removed, err := a.db.countRemoved()
+	if err != nil {
+		slog.Error("count removed upstream", "err", err)
+	}
 	suggested, skipped, err := a.suggestions(list)
 	if err != nil {
 		slog.Error("suggest categories", "err", err)
 	}
 	render(w, "transactions.html", a.pageData(r, "transactions", map[string]any{
 		"Transactions": list, "Sources": views, "Categories": cats, "Uncategorized": uncategorized,
+		"RemovedOnly": removedOnly, "RemovedCount": removed,
 		"Suggested": suggested, "Skipped": skipped,
 		// Not "Page": pageData uses that for which page of the app this is.
 		"PageNumber": page, "Back": pageURL(page), "Newer": pageURL(page - 1), "Older": pageURL(page + 1),

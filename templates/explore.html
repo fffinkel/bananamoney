@@ -85,11 +85,12 @@
   </tr></thead>
   <tbody>
   {{range .Transactions}}
-    <tr>
+    <tr{{if .RemovedUpstream}} class="table-danger"{{end}}>
       <td class="text-nowrap text-body-secondary small">{{template "txdate" .}}</td>
       <td class="description text-truncate" title="{{.Description}}">
         {{if .Payee}}{{.Payee}}{{else}}{{.Description}}{{end}}
         <div class="d-md-none small text-body-secondary text-truncate">{{.Account}}</div>
+        {{template "removed" .}}
       </td>
       <td class="d-none d-md-table-cell small text-body-secondary">{{.Account}}</td>
       <td class="amount text-end{{if gt .AmountMinor 0}} text-success{{end}}">{{money .AmountMinor .Currency}}</td>

@@ -45,6 +45,22 @@ func saved(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
+// deleteTransaction deletes one the bank no longer lists.
+func (a *app) deleteTransaction(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad transaction", http.StatusBadRequest)
+		return
+	}
+	if err := a.db.deleteRemoved(id); err != nil {
+		slog.Error("delete transaction", "transaction", id, "err", err)
+		http.Error(w, "only transactions removed upstream can be deleted", http.StatusBadRequest)
+		return
+	}
+	slog.Info("deleted a transaction removed upstream", "transaction", id)
+	saved(w, r)
+}
+
 func (a *app) setDate(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

@@ -26,7 +26,7 @@ type fetcher interface {
 type importStatus struct {
 	At             time.Time
 	New            int
-	Removed        int // saved transactions the bank no longer lists, such as duplicates
+	Removed        int // saved transactions newly found the bank no longer lists, such as duplicates
 	Error          string
 	Warnings       []string
 	LastSuccessful time.Time
@@ -146,7 +146,7 @@ func (im *importer) run(ctx context.Context) {
 			status.New++
 		}
 	}
-	// Remove what the bank no longer lists, such as a transaction it renumbered. Only
+	// Mark what the bank no longer lists, such as a transaction it renumbered. Only
 	// accounts the bank sent transactions for: an empty list proves nothing.
 	listed := map[string]map[string]bool{}
 	for _, t := range txns {
@@ -156,7 +156,7 @@ func (im *importer) run(ctx context.Context) {
 		listed[t.AccountKey][t.SourceID] = true
 	}
 	for account, ids := range listed {
-		n, err := im.db.reconcile(account, start.Add(reconcileMargin), ids)
+		n, err := im.db.reconcile(account, start.Add(reconcileMargin), ids, status.At)
 		if err != nil {
 			status.Warnings = append(status.Warnings, err.Error())
 			slog.Warn("compare with bank", "source", im.name, "account", account, "err", err)

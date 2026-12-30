@@ -62,6 +62,8 @@ var migrations = []string{
 		pattern TEXT NOT NULL UNIQUE COLLATE NOCASE,
 		category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE CASCADE
 	)`,
+	// When an import found the bank no longer lists it, such as a duplicate. NULL if listed.
+	`ALTER TABLE transactions ADD COLUMN removed_upstream TEXT`,
 }
 
 type store struct{ *sql.DB }
@@ -77,6 +79,7 @@ type transaction struct {
 	CategoryID                int64 // zero when uncategorized
 	CategoryName              string
 	BankDate                  time.Time // the bank's date if you changed Date, else zero
+	RemovedUpstream           bool      // the bank no longer lists it
 }
 
 func openStore(path string) (*store, error) {
@@ -209,7 +212,8 @@ func (s *store) listTransactionsFrom(offset, limit int, uncategorizedOnly bool) 
 func (s *store) queryTransactions(where string, offset, limit int, args ...any) ([]transaction, error) {
 	rows, err := s.Query(`SELECT t.id, t.source, t.source_id, coalesce(nullif(a.alias, ''), a.name, t.account),
 			t.account_key, t.date, t.amount_minor, t.currency, t.description, t.payee,
-			coalesce(t.category_id, 0), coalesce(c.name, ''), coalesce(t.bank_date, '')
+			coalesce(t.category_id, 0), coalesce(c.name, ''), coalesce(t.bank_date, ''),
+			t.removed_upstream IS NOT NULL
 		FROM transactions t
 		LEFT JOIN accounts a ON a.key = t.account_key
 		LEFT JOIN categories c ON c.id = t.category_id
@@ -224,7 +228,8 @@ func (s *store) queryTransactions(where string, offset, limit int, args ...any) 
 		var t transaction
 		var date, bankDate string
 		if err := rows.Scan(&t.ID, &t.Source, &t.SourceID, &t.Account, &t.AccountKey, &date, &t.AmountMinor,
-			&t.Currency, &t.Description, &t.Payee, &t.CategoryID, &t.CategoryName, &bankDate); err != nil {
+			&t.Currency, &t.Description, &t.Payee, &t.CategoryID, &t.CategoryName, &bankDate,
+			&t.RemovedUpstream); err != nil {
 			return nil, err
 		}
 		if t.Date, err = time.Parse(time.DateOnly, date); err != nil {

@@ -73,9 +73,26 @@
 </form>
 {{end}}
 
+{{define "removed"}}{{if .RemovedUpstream}}
+<div class="mt-1 d-flex flex-wrap align-items-center gap-2" style="white-space: normal">
+  <span class="badge text-bg-danger" title="The bank no longer lists this transaction, often because it was a duplicate">Removed upstream</span>
+  <form method="post" action="/transactions/{{.ID}}/delete" class="delete-removed m-0">
+    <input type="hidden" name="back" value="/">
+    <button class="btn btn-outline-danger btn-sm py-0" type="submit">Delete</button>
+  </form>
+</div>
+{{end}}{{end}}
+
 {{define "foot"}}
 <script src="/static/bootstrap-5.3.9/bootstrap.bundle.min.js"></script>
 <script>
+// Deleting asks first, and comes back to the same page.
+document.querySelectorAll("form.delete-removed").forEach(form => {
+  form.addEventListener("submit", e => {
+    if (!confirm("Delete this transaction? Your bank no longer lists it.")) { e.preventDefault(); return; }
+    form.back.value = location.pathname + location.search;
+  });
+});
 // A transaction's date opens a date picker when clicked. Picking a date saves it.
 document.querySelectorAll("form.txdate").forEach(form => {
   const show = form.querySelector(".date-show"), input = form.querySelector("input[type=date]");
