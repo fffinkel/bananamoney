@@ -24,7 +24,7 @@
           {{if .NeedsConnect}}
             {{if .ConsentUntil.IsZero}}Connect to start importing.{{else}}Consent ended {{.ConsentUntil.Format "2 Jan 2006"}}.{{end}}
           {{else if .Status.At.IsZero}}No import yet.
-          {{else}}Last import {{.Status.At.Format "2 Jan 15:04 MST"}}{{if not .Status.Error}}: {{.Status.New}} new{{end}}.
+          {{else}}Last import {{.Status.At.Format "2 Jan 15:04 MST"}}{{if not .Status.Error}}: {{.Status.New}} new{{if .Status.Removed}}, {{.Status.Removed}} removed because the bank no longer lists {{if eq .Status.Removed 1}}it{{else}}them{{end}}{{end}}{{end}}.
           {{end}}
           {{if and (not .ConsentUntil.IsZero) (not .NeedsConnect)}}
             <span class="{{if .ConsentEndsSoon}}text-danger fw-semibold{{end}}">Consent until {{.ConsentUntil.Format "2 Jan 2006"}}.</span>

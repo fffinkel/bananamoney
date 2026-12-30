@@ -19,6 +19,11 @@ Pages:
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
   and Z undoes.
+- **Duplicates**: each import compares the bank's list with what's saved for the same
+  dates (all but the first 3 days of the range). A saved transaction the bank no longer
+  lists, such as one it renumbered, is removed; its category and changed date move to the
+  matching transaction, if there is one. Nothing is removed if the bank's list looks
+  incomplete.
 - **Dates**: click a transaction's date to change it. The bank's date is kept, and one
   click puts it back. Imports never change a saved transaction, so the new date stays.
 - **Explore**: filter transactions by categories (any of the ticked ones, or any whose
