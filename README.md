@@ -19,7 +19,7 @@ Pages:
   "Always suggest" rule in Settings names.
 - **Categorize**: one uncategorized transaction at a time. Swipe right (or →) to accept
   the suggestion, left (or ←) to skip, or tap a category. Number keys pick categories,
-  and Z undoes.
+  and Z undoes. "Search Google" (or G) looks up the merchant in a new tab.
 - **Duplicates**: each import compares the bank's list with what's saved for the same
   dates (all but the first 3 days of the range). A saved transaction the bank no longer
   lists, such as one it renumbered, is shown in red as "Removed upstream", with a Delete

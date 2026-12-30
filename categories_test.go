@@ -138,6 +138,9 @@ func TestAliasesAndCategories(t *testing.T) {
 	if page := get("/categorize"); !strings.Contains(page, `title="Restaurants, cafés and delivery"`) {
 		t.Fatal("categorize page does not show the description")
 	}
+	if page := get("/categorize"); !strings.Contains(page, `id="search" target="_blank" rel="noopener noreferrer"`) {
+		t.Fatal("categorize page has no search button")
+	}
 	if page := get("/categories"); !strings.Contains(page, `value="Restaurants, cafés and delivery"`) {
 		t.Fatal("categories page does not show the description")
 	}
