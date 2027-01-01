@@ -74,6 +74,30 @@
 {{end}}
 </div>
 
+{{if .ByCategory}}
+<div class="row g-3 mb-3">
+{{range .ByCategory}}
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header small text-body-secondary">{{.Currency}} by category · in minus out</div>
+      <table class="table table-sm align-middle mb-0">
+        <tbody>
+        {{$cur := .Currency}}
+        {{range .Categories}}
+          <tr>
+            <td class="ps-3">{{if .Name}}{{.Name}}{{else}}<span class="text-body-secondary fst-italic">No category</span>{{end}}
+              <span class="small text-body-secondary">· {{.Count}}</span></td>
+            <td class="text-end text-nowrap pe-3{{if gt .Net 0}} text-success{{end}}">{{money .Net $cur}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{{end}}
+</div>
+{{end}}
+
 {{if .Transactions}}
 {{if .Truncated}}<p class="small text-body-secondary">Showing the newest {{len .Transactions}} of {{.Count}}. The totals count all of them.</p>{{end}}
 <div class="card shadow-sm">

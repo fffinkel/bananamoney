@@ -86,9 +86,23 @@ func TestExplore(t *testing.T) {
 		"USD": {Count: 1, Out: -1500, Net: -1500},
 	})
 
+	// By category: in minus out, biggest spend first, one list per currency.
+	add(6, 20, 1000, "EUR", "Food: groceries") // a refund
+	byCat, err := a.db.byCategory(filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(byCat), "[{EUR [{Rent 1 -90000} {Food: groceries 2 -4000} {Food: eating out 1 -2000} { 1 300000}]} {USD [{Food: eating out 1 -1500}]}]"; got != want {
+		t.Fatalf("by category:\n got %s\nwant %s", got, want)
+	}
+	byCat, _ = a.db.byCategory(filter{From: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)})
+	if got, want := fmt.Sprint(byCat), "[{EUR [{Rent 1 -90000} {Food: eating out 1 -2000}]}]"; got != want {
+		t.Fatalf("by category, dates:\n got %s\nwant %s", got, want)
+	}
+
 	// The list is capped, the totals are not.
 	list, totals, _ := a.db.explore(filter{}, 2)
-	if len(list) != 2 || totals[0].Count != 4 {
+	if len(list) != 2 || totals[0].Count != 5 {
 		t.Fatalf("cap: %d listed, totals %+v", len(list), totals)
 	}
 
@@ -103,7 +117,7 @@ func TestExplore(t *testing.T) {
 	}
 	rec := get(fmt.Sprintf("/explore?category=%d&name=eating&direction=out&from=2026-12-01&to=2026-12-31", id["Rent"]))
 	body := rec.Body.String()
-	for _, want := range []string{"-920.00 EUR", "-15.00 USD", fmt.Sprintf(`id="cat-%d" checked`, id["Rent"]), `value="eating"`, `id="dir-out" checked`, `value="2026-12-01"`} {
+	for _, want := range []string{"-920.00 EUR", "EUR by category", "-15.00 USD", fmt.Sprintf(`id="cat-%d" checked`, id["Rent"]), `value="eating"`, `id="dir-out" checked`, `value="2026-12-01"`} {
 		if rec.Code != 200 || !strings.Contains(body, want) {
 			t.Fatalf("page (%d) lacks %q", rec.Code, want)
 		}

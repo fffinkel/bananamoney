@@ -28,7 +28,8 @@ Pages:
 - **Dates**: click a transaction's date to change it. The bank's date is kept, and one
   click puts it back. Imports never change a saved transaction, so the new date stays.
 - **Explore**: filter transactions by categories (any of the ticked ones, or any whose
-  name contains some text), dates, and money in or out, with the totals of what matches.
+  name contains some text), dates, and money in or out, with the totals of what matches
+  and each matching category's money in minus money out.
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
   like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants

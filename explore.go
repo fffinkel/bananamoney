@@ -26,6 +26,18 @@ type total struct {
 	In, Out, Net int64 // Out is negative
 }
 
+// categoryTotals is the net of each category a filter matched, in one currency.
+type categoryTotals struct {
+	Currency   string
+	Categories []categoryTotal
+}
+
+type categoryTotal struct {
+	Name  string // "" is "no category"
+	Count int
+	Net   int64 // negative when more went out than came in
+}
+
 // where returns the SQL condition for f, over transactions t joined with categories c.
 func (f filter) where() (string, []any) {
 	conds := []string{"1"}
@@ -98,6 +110,34 @@ func (s *store) explore(f filter, limit int) ([]transaction, []total, error) {
 	return list, totals, err
 }
 
+// byCategory returns the net of each category with matching transactions, by currency.
+// Each currency's categories come biggest spend first.
+func (s *store) byCategory(f filter) ([]categoryTotals, error) {
+	where, args := f.where()
+	rows, err := s.Query(`SELECT t.currency, coalesce(c.name, ''), count(*), sum(t.amount_minor)
+		FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+		WHERE `+where+` GROUP BY t.currency, t.category_id
+		ORDER BY t.currency, sum(t.amount_minor), c.name COLLATE NOCASE`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []categoryTotals
+	for rows.Next() {
+		var cur string
+		var ct categoryTotal
+		if err := rows.Scan(&cur, &ct.Name, &ct.Count, &ct.Net); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].Currency != cur {
+			out = append(out, categoryTotals{Currency: cur})
+		}
+		last := &out[len(out)-1]
+		last.Categories = append(last.Categories, ct)
+	}
+	return out, rows.Err()
+}
+
 // exploreLimit is how many transactions the page lists. The totals count all of them.
 const exploreLimit = 1000
 
@@ -147,6 +187,12 @@ func (a *app) explorePage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load transactions", http.StatusInternalServerError)
 		return
 	}
+	byCat, err := a.db.byCategory(f)
+	if err != nil {
+		slog.Error("explore by category", "err", err)
+		http.Error(w, "could not load transactions", http.StatusInternalServerError)
+		return
+	}
 	cats, err := a.db.categories()
 	if err != nil {
 		slog.Error("list categories", "err", err)
@@ -169,6 +215,7 @@ func (a *app) explorePage(w http.ResponseWriter, r *http.Request) {
 		"Categories":   cats,
 		"Transactions": list,
 		"Totals":       totals,
+		"ByCategory":   byCat,
 		"Count":        count,
 		"Truncated":    count > len(list),
 		// Shortcuts for the date fields.
