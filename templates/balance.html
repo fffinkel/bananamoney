@@ -1,0 +1,41 @@
+{{template "head"}}
+{{template "nav" .}}
+<main class="container">
+<h1 class="h4 mb-3">Balance</h1>
+
+<form method="get" action="/balance" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a class="btn btn-outline-secondary btn-sm" href="/balance?month={{.Prev}}" aria-label="Previous month">‹</a>
+  <input class="form-control form-control-sm w-auto" type="month" name="month" value="{{.Month.Format "2006-01"}}" aria-label="Month"
+    onchange="this.form.submit()">
+  <a class="btn btn-outline-secondary btn-sm" href="/balance?month={{.Next}}" aria-label="Next month">›</a>
+  <span class="fw-semibold ms-2">{{.Month.Format "January 2006"}}</span>
+</form>
+
+{{$from := .From}}{{$to := .To}}
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Transfers net to zero</span>
+    {{if .Transfers}}{{if .TransfersZero}}<span class="badge text-bg-success">Balanced</span>{{else}}<span class="badge text-bg-danger">Not zero</span>{{end}}{{end}}
+  </div>
+  {{if .Transfers}}
+  <table class="table table-sm align-middle mb-0">
+    <tbody>
+    {{range .Transfers}}
+      <tr>
+        <td class="ps-3"><a class="text-reset" href="/explore?category={{.ID}}&from={{$from}}&to={{$to}}">{{.Name}}</a></td>
+        <td class="text-end text-nowrap pe-3">
+          {{range .Nets}}<div class="{{if ne .Net 0}}text-danger fw-semibold{{end}}">{{money .Net .Currency}} <span class="small text-body-secondary fw-normal">· {{.Count}}</span></div>
+          {{else}}<span class="small text-body-secondary">no transactions</span>{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <div class="card-body text-body-secondary">No category has "transfer" in its name.</div>
+  {{end}}
+</div>
+
+<div class="py-4"></div>
+</main>
+{{template "foot"}}

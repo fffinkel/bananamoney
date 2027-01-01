@@ -30,6 +30,9 @@ Pages:
 - **Explore**: filter transactions by categories (any of the ticked ones, or any whose
   name contains some text), dates, and money in or out, with the totals of what matches
   and each matching category's money in minus money out.
+- **Balance**: pick a month and check it against rules. So far one: money moved between
+  your own accounts nets to zero. It lists each category with "transfer" in its name,
+  with its net in each currency, and links to its transactions.
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
   like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants
