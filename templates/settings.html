@@ -83,5 +83,25 @@
     {{end}}
   </div>
 </div>
+
+<div class="card shadow-sm mt-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">Bills - fixed</h2>
+    {{if .FixedBills}}
+    <p class="text-body-secondary small">What the "{{.BillsName}}" category should come to each month, as money out. The Balance page checks it. Leave one empty for no number.</p>
+    <form method="post" action="/settings/bills" class="row g-2 align-items-end">
+      {{range .FixedBills}}
+      <div class="col-auto">
+        <label class="form-label small mb-0" for="bills-{{index . 0}}">{{index . 0}}</label>
+        <input class="form-control form-control-sm" id="bills-{{index . 0}}" name="bills:{{index . 0}}" value="{{index . 1}}" inputmode="decimal" placeholder="1200.00">
+      </div>
+      {{end}}
+      <div class="col-auto"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+    </form>
+    {{else}}
+    <p class="text-body-secondary mb-0">Currencies appear here after the first import.</p>
+    {{end}}
+  </div>
+</div>
 </main>
 {{template "foot"}}

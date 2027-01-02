@@ -30,14 +30,19 @@ Pages:
 - **Explore**: filter transactions by categories (any of the ticked ones, or any whose
   name contains some text), dates, and money in or out, with the totals of what matches
   and each matching category's money in minus money out.
-- **Balance**: pick a month and check it against rules. So far one: money moved between
-  your own accounts nets to zero. It lists each category with "transfer" in its name,
-  with its net in each currency, and links to its transactions.
+- **Balance**: pick a month and check it against rules:
+  - Money moved between your own accounts nets to zero. It lists each category with
+    "transfer" in its name, with its net in each currency.
+  - The "Bills - fixed" category comes to exactly the number set for each currency in
+    Settings.
+
+  Each links to its transactions.
 - **Categories**: add, rename, describe and delete categories, and mark the fixed costs,
   like rent, that come whatever you do. Deleting one leaves its transactions uncategorized.
 - **Settings**: your own names for accounts, shown instead of the bank's, and merchants
   to get no suggestions for, like Amazon, whose purchases are always different. Also
   merchants to always suggest a category for, which you pick; this wins over "no suggestions".
+  And what the "Bills - fixed" category should come to each month, per currency.
 
 Planned: Amazon and Glovo receipts from email, and weekly and monthly summaries.
 

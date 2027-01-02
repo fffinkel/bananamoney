@@ -36,6 +36,35 @@
   {{end}}
 </div>
 
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">{{.BillsName}}</span>
+    {{if .Bills.CategoryID}}{{if .Bills.OK}}<span class="badge text-bg-success">Balanced</span>{{else}}<span class="badge text-bg-danger">Not matching</span>{{end}}{{end}}
+  </div>
+  {{if not .Bills.CategoryID}}
+  <div class="card-body text-body-secondary">No category is named "{{.BillsName}}". Add it on <a href="/categories">Categories</a>.</div>
+  {{else if not .Bills.Rows}}
+  <div class="card-body text-body-secondary">No bills this month and no number set. Set one in <a href="/settings">Settings</a>.</div>
+  {{else}}
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr class="small text-body-secondary"><th class="ps-3 fw-normal">Currency</th><th class="text-end fw-normal">Spent</th><th class="text-end fw-normal">Expected</th><th class="text-end pe-3 fw-normal">Difference</th></tr></thead>
+    <tbody>
+    {{$id := .Bills.CategoryID}}
+    {{range .Bills.Rows}}
+      <tr>
+        <td class="ps-3"><a class="text-reset" href="/explore?category={{$id}}&from={{$from}}&to={{$to}}">{{.Currency}}</a> <span class="small text-body-secondary">· {{.Count}}</span></td>
+        <td class="text-end text-nowrap">{{money .Spent .Currency}}</td>
+        <td class="text-end text-nowrap">{{if .HasExpected}}{{money .Expected .Currency}}{{else}}<a class="small" href="/settings">not set</a>{{end}}</td>
+        <td class="text-end text-nowrap pe-3{{if not .OK}} text-danger fw-semibold{{end}}">
+          {{if not .HasExpected}}{{else if .OK}}none{{else if gt .Over 0}}{{money .Over .Currency}} over{{else}}{{money .Under .Currency}} under{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</div>
+
 <div class="py-4"></div>
 </main>
 {{template "foot"}}

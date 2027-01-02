@@ -82,3 +82,81 @@ func TestBalanceTransfers(t *testing.T) {
 		t.Fatalf("bad month: %d", rec.Code)
 	}
 }
+
+func TestBalanceFixedBills(t *testing.T) {
+	a := testApp(t)
+	h := a.routes()
+	session := &http.Cookie{Name: cookieName, Value: a.auth.newSession()}
+	do := func(method, path, form string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(session)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	dec := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	check := func(name, want string, ok bool) {
+		t.Helper()
+		b, err := a.db.fixedBills(dec, dec.AddDate(0, 1, -1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(b.Rows); got != want || b.OK() != ok {
+			t.Fatalf("%s: got %s ok=%v, want %s ok=%v", name, got, b.OK(), want, ok)
+		}
+	}
+
+	if body := do("GET", "/balance?month=2026-12", "").Body.String(); !strings.Contains(body, `No category is named "Bills - fixed"`) {
+		t.Fatal("page does not say the category is missing")
+	}
+	if err := a.db.addCategory("bills - FIXED", "", false); err != nil { // names ignore case
+		t.Fatal(err)
+	}
+	cats, _ := a.db.categories()
+	n := 0
+	add := func(day int, minor int64, currency string) {
+		n++
+		tx := transaction{Source: "simplefin", SourceID: fmt.Sprintf("A/%d", n), AccountKey: "simplefin:A", Account: "Card",
+			Date: dec.AddDate(0, 0, day-1), AmountMinor: minor, Currency: currency, Description: "x"}
+		a.db.addTransaction(tx)
+		list, _ := a.db.queryTransactions("WHERE t.source_id = ?", 0, 1, tx.SourceID)
+		a.db.setCategory(list[0].ID, cats[0].ID)
+	}
+	add(1, -100000, "EUR")
+	add(3, -20050, "EUR")
+	add(5, 50, "EUR") // a refund
+	add(7, -6000, "USD")
+	add(40, -99999, "EUR") // January
+
+	check("nothing set", "[{EUR 3 120000 0 false} {USD 1 6000 0 false}]", false)
+
+	if rec := do("POST", "/settings/bills", "bills:EUR=1,200.00&bills:USD=55"); rec.Code != 303 {
+		t.Fatalf("save: %d", rec.Code)
+	}
+	check("USD over", "[{EUR 3 120000 120000 true} {USD 1 6000 5500 true}]", false)
+	body := do("GET", "/balance?month=2026-12", "").Body.String()
+	for _, want := range []string{"5.00 USD over", "Not matching", "1200.00 EUR"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("balance page lacks %q", want)
+		}
+	}
+	if body := do("GET", "/settings", "").Body.String(); !strings.Contains(body, `value="1200.00"`) || !strings.Contains(body, `value="55.00"`) {
+		t.Fatal("settings page does not show the saved numbers")
+	}
+
+	do("POST", "/settings/bills", "bills:USD=60.00&bills:GBP=10")
+	check("all match, plus a currency with no bills", "[{EUR 3 120000 120000 true} {GBP 0 0 1000 true} {USD 1 6000 6000 true}]", false)
+	do("POST", "/settings/bills", "bills:GBP=")
+	check("all match", "[{EUR 3 120000 120000 true} {USD 1 6000 6000 true}]", true)
+	if body := do("GET", "/balance?month=2026-12", "").Body.String(); !strings.Contains(body, "Balanced") {
+		t.Fatal("balance page does not say Balanced")
+	}
+
+	for _, bad := range []string{"bills:EUR=abc", "bills:EUR=-5", "bills:EUR=1.001"} {
+		if rec := do("POST", "/settings/bills", bad); !strings.Contains(rec.Header().Get("Location"), "kind=error") {
+			t.Errorf("%s: saved anyway", bad)
+		}
+	}
+	check("bad input changes nothing", "[{EUR 3 120000 120000 true} {USD 1 6000 6000 true}]", true)
+}
